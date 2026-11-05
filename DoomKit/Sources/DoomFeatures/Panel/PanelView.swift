@@ -194,8 +194,13 @@ public struct PanelView: View {
 
         case .succeeded(let text, _, _):
             ScrollView {
-                ResponsePresentationView(text: text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ResponsePresentationView(
+                    text: text,
+                    onCopyCode: { code in
+                        handleCopyCode(code)
+                    }
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minHeight: 80, maxHeight: 400)
 
@@ -487,5 +492,13 @@ public struct PanelView: View {
             try? await Task.sleep(for: .milliseconds(1500))
             isCopied = false
         }
+    }
+
+    private func handleCopyCode(_ code: String) {
+        #if canImport(AppKit)
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(code, forType: .string)
+        #endif
     }
 }
