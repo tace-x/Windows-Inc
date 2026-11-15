@@ -7,6 +7,10 @@ public protocol PreferencesStoring: Sendable {
     var activeProviderID: ProviderID { get nonmutating set }
     var providerPriority: [ProviderID] { get nonmutating set }
     var isFailoverEnabled: Bool { get nonmutating set }
+    var activePanelMode: PanelMode { get nonmutating set }
+    var isGeminiWebEnabled: Bool { get nonmutating set }
+    var isAutonomousIntelligenceEnabled: Bool { get nonmutating set }
+    var autonomousLimits: TaskPlanLimits { get nonmutating set }
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration
     func saveProviderConfiguration(_ configuration: ProviderConfiguration)
 }
@@ -24,6 +28,26 @@ extension PreferencesStoring {
 
     public var isFailoverEnabled: Bool {
         get { true }
+        nonmutating set {}
+    }
+
+    public var activePanelMode: PanelMode {
+        get { .doom }
+        nonmutating set {}
+    }
+
+    public var isGeminiWebEnabled: Bool {
+        get { true }
+        nonmutating set {}
+    }
+
+    public var isAutonomousIntelligenceEnabled: Bool {
+        get { true }
+        nonmutating set {}
+    }
+
+    public var autonomousLimits: TaskPlanLimits {
+        get { .default }
         nonmutating set {}
     }
 

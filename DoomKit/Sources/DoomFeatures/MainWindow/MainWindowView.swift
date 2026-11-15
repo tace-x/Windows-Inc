@@ -5,6 +5,7 @@ import DoomCore
 public struct MainWindowView: View {
     @Bindable public var model: MainWindowModel
     public var onCopyReport: ((String) -> Void)?
+    public var onOpenInSafari: (() -> Void)?
 
     @State private var replacingKeyProviders: Set<ProviderID> = []
     @State private var keyInputs: [ProviderID: String] = [:]
@@ -14,10 +15,12 @@ public struct MainWindowView: View {
 
     public init(
         model: MainWindowModel,
-        onCopyReport: ((String) -> Void)? = nil
+        onCopyReport: ((String) -> Void)? = nil,
+        onOpenInSafari: (() -> Void)? = nil
     ) {
         self.model = model
         self.onCopyReport = onCopyReport
+        self.onOpenInSafari = onOpenInSafari
     }
 
     public var body: some View {
@@ -47,6 +50,10 @@ public struct MainWindowView: View {
                             performanceSection
                         case .diagnostics:
                             diagnosticsSection
+                        case .geminiWeb:
+                            geminiWebSection
+                        case .autonomous:
+                            autonomousSection
                         }
 
                         // Collapsible System Settings (Checklist, Shortcuts, Privacy)
@@ -105,6 +112,20 @@ public struct MainWindowView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This will permanently remove all local latency, token count, and routing telemetry records. This action cannot be undone.")
+        }
+        .confirmationDialog(
+            "Clear Gemini Web session data?",
+            isPresented: $model.isClearGeminiSessionAlertPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Session", role: .destructive) {
+                Task {
+                    await model.clearGeminiSession()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will remove cookies and local website storage for gemini.google.com. You may need to sign in again.")
         }
         .task {
             await model.refresh()
@@ -1682,5 +1703,358 @@ public struct MainWindowView: View {
         case .notConfigured:
             return DoomTheme.textTertiary
         }
+    }
+
+    // MARK: - Gemini Web Section
+
+    private var geminiWebSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Header card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("GEMINI WEB EMBEDDED ENGINE")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .tracking(2.0)
+                            .foregroundStyle(DoomTheme.accentText)
+
+                        Text("Genuine Google Gemini Web Application")
+                            .font(.title3.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                    }
+
+                    Spacer()
+
+                    Toggle("Enable Gemini Web", isOn: Binding(
+                        get: { model.isGeminiWebEnabled },
+                        set: { model.setGeminiWebEnabled($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+
+                Text("Embedded directly inside DOOM's floating response panel using isolated Apple WebKit. Switch anytime using the DOOM | GEMINI segmented mode switcher in the panel header.")
+                    .font(.footnote)
+                    .foregroundStyle(DoomTheme.textSecondary)
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Security & Specifications Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                Text("Security & Privacy Architecture")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                VStack(spacing: DoomTheme.Spacing.xs) {
+                    HStack {
+                        Image(systemName: "lock.shield.fill")
+                            .foregroundStyle(DoomTheme.accent)
+                        Text("Session Isolation")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Spacer()
+                        Text("Isolated WKWebsiteDataStore")
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+
+                    HStack {
+                        Image(systemName: "hand.raised.fill")
+                            .foregroundStyle(DoomTheme.accent)
+                        Text("Zero Interception")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Spacer()
+                        Text("No cookie or auth harvesting")
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+
+                    HStack {
+                        Image(systemName: "globe")
+                            .foregroundStyle(DoomTheme.accent)
+                        Text("Target URL")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Spacer()
+                        Text("https://gemini.google.com/")
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(DoomTheme.accentText)
+                    }
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Maintenance & Session Management
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                Text("Session & Cache Management")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Text("If Google accounts or login states need to be reset, or if authentication becomes restricted, clear all embedded web storage or open Gemini in Safari.")
+                    .font(.footnote)
+                    .foregroundStyle(DoomTheme.textSecondary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                HStack(spacing: DoomTheme.Spacing.s) {
+                    Button(action: {
+                        model.isClearGeminiSessionAlertPresented = true
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "trash")
+                            Text("Clear Web Session Data")
+                        }
+                        .font(.system(.subheadline, weight: .semibold))
+                        .foregroundStyle(DoomTheme.error)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(DoomTheme.control)
+                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    }
+                    .buttonStyle(.plain)
+
+                    if let onOpenInSafari = onOpenInSafari {
+                        Button(action: onOpenInSafari) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "safari")
+                                Text("Open Gemini in Safari")
+                            }
+                            .font(.system(.subheadline, weight: .medium))
+                            .foregroundStyle(DoomTheme.textPrimary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(DoomTheme.control)
+                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Spacer()
+
+                    if let msg = model.geminiSessionStatusMessage {
+                        Text(msg)
+                            .font(.caption)
+                            .foregroundStyle(DoomTheme.accent)
+                    }
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+        }
+    }
+
+    // MARK: - Autonomous Section
+
+    private var autonomousSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Header card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("AUTONOMOUS INTELLIGENCE ENGINE")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .tracking(2.0)
+                            .foregroundStyle(DoomTheme.accentText)
+
+                        Text("Multi-Step Autonomous Execution")
+                            .font(.title3.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                    }
+
+                    Spacer()
+
+                    Toggle("Enable Autonomous Engine", isOn: Binding(
+                        get: { model.isAutonomousEnabled },
+                        set: { model.setAutonomousEnabled($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+
+                Text("Decomposes complex requests into structured task plans, invokes verified local tools, and enforces 3-level safety permissions with strict human-in-the-loop approvals.")
+                    .font(.footnote)
+                    .foregroundStyle(DoomTheme.textSecondary)
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Safety & Limits Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                Text("Execution Limits & Safeguards")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Maximum Sequential Steps")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Hard loop guard preventing uncontrolled recursive autonomous execution.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+                    Spacer()
+                    Stepper(
+                        "\(model.autonomousLimits.maxSteps) steps",
+                        value: Binding(
+                            get: { model.autonomousLimits.maxSteps },
+                            set: {
+                                var current = model.autonomousLimits
+                                current.maxSteps = max(1, min(20, $0))
+                                model.updateAutonomousLimits(current)
+                            }
+                        ),
+                        in: 1...20
+                    )
+                    .font(.system(.body, design: .monospaced))
+                }
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Step Timeout")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Maximum duration in seconds before aborting a single autonomous step.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+                    Spacer()
+                    Stepper(
+                        "\(Int(model.autonomousLimits.timeoutSeconds)) s",
+                        value: Binding(
+                            get: { Int(model.autonomousLimits.timeoutSeconds) },
+                            set: {
+                                var current = model.autonomousLimits
+                                current.timeoutSeconds = TimeInterval(max(5, min(300, $0)))
+                                model.updateAutonomousLimits(current)
+                            }
+                        ),
+                        in: 5...300,
+                        step: 5
+                    )
+                    .font(.system(.body, design: .monospaced))
+                }
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Require Approval for Sensitive Tools")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Level 3 actions (modifying files, running shell commands) require explicit human confirmation.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { model.autonomousLimits.requireApprovalForSensitive },
+                        set: {
+                            var current = model.autonomousLimits
+                            current.requireApprovalForSensitive = $0
+                            model.updateAutonomousLimits(current)
+                        }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Tool Permission Levels Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                Text("Tool Safety Hierarchy")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                VStack(spacing: DoomTheme.Spacing.xs) {
+                    permissionLevelRow(
+                        level: "Level 1: Read-Only",
+                        color: DoomTheme.accent,
+                        tools: "Code Analysis · Text Analysis · Math / Calculation",
+                        policy: "Automatic execution (Completely Safe)"
+                    )
+                    permissionLevelRow(
+                        level: "Level 2: Reversible",
+                        color: DoomTheme.warning,
+                        tools: "Patch Preparation · Draft Preparation",
+                        policy: "Staged / Sandboxed execution"
+                    )
+                    permissionLevelRow(
+                        level: "Level 3: Sensitive",
+                        color: DoomTheme.error,
+                        tools: "File Modification · Command Execution",
+                        policy: "Strict Human Approval Required"
+                    )
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+        }
+    }
+
+    private func permissionLevelRow(level: String, color: Color, tools: String, policy: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 8, height: 8)
+                    Text(level)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DoomTheme.textPrimary)
+                }
+                Text(tools)
+                    .font(.caption)
+                    .foregroundStyle(DoomTheme.textTertiary)
+            }
+            Spacer()
+            Text(policy)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(color)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(color.opacity(0.12))
+                .clipShape(Capsule())
+        }
+        .padding(.vertical, 4)
     }
 }

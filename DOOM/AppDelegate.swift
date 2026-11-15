@@ -12,6 +12,10 @@ private struct AppPreferences: PreferencesStoring {
     private let activeProviderKey = "activeProviderID"
     private let providerPriorityKey = "providerPriorityOrder"
     private let isFailoverEnabledKey = "isFailoverEnabled"
+    private let activePanelModeKey = "activePanelMode"
+    private let isGeminiWebEnabledKey = "isGeminiWebEnabled"
+    private let isAutonomousEnabledKey = "isAutonomousIntelligenceEnabled"
+    private let autonomousLimitsKey = "autonomousPlanLimits"
     private let providerConfigPrefix = "providerConfig_"
 
     var privacyNoticeAcknowledgedVersion: Int {
@@ -73,6 +77,58 @@ private struct AppPreferences: PreferencesStoring {
         }
         nonmutating set {
             UserDefaults.standard.set(newValue, forKey: isFailoverEnabledKey)
+        }
+    }
+
+    var activePanelMode: PanelMode {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: activePanelModeKey),
+                  let mode = PanelMode(rawValue: raw) else {
+                return .doom
+            }
+            return mode
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: activePanelModeKey)
+        }
+    }
+
+    var isGeminiWebEnabled: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: isGeminiWebEnabledKey) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: isGeminiWebEnabledKey)
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue, forKey: isGeminiWebEnabledKey)
+        }
+    }
+
+    var isAutonomousIntelligenceEnabled: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: isAutonomousEnabledKey) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: isAutonomousEnabledKey)
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue, forKey: isAutonomousEnabledKey)
+        }
+    }
+
+    var autonomousLimits: TaskPlanLimits {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: autonomousLimitsKey),
+                  let limits = try? JSONDecoder().decode(TaskPlanLimits.self, from: data) else {
+                return .default
+            }
+            return limits
+        }
+        nonmutating set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                UserDefaults.standard.set(data, forKey: autonomousLimitsKey)
+            }
         }
     }
 
@@ -197,6 +253,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.assistantController = assistant
 
         let controller = PanelController(assistant: assistant)
+        controller.activeMode = prefs.activePanelMode
+        controller.onModeChangedHandler = { [prefs] newMode in
+            prefs.activePanelMode = newMode
+        }
+        controller.onOpenInSafariHandler = {
+            NSWorkspace.shared.open(GeminiWebController.geminiURL)
+        }
         self.panelController = controller
 
         let dependencies = MainWindowModel.Dependencies(
@@ -524,6 +587,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let pb = NSPasteboard.general
                     pb.clearContents()
                     pb.setString(reportText, forType: .string)
+                },
+                onOpenInSafari: {
+                    NSWorkspace.shared.open(GeminiWebController.geminiURL)
                 }
             )
         )

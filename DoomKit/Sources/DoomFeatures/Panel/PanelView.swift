@@ -45,6 +45,10 @@ public enum PanelContentState: Equatable, Sendable {
 @MainActor
 public struct PanelView: View {
     public let state: PanelContentState
+    public let activeMode: PanelMode
+    public let geminiWebController: GeminiWebController?
+    public let onModeChanged: ((PanelMode) -> Void)?
+    public let onOpenInSafari: (() -> Void)?
     public let privacyStatusLine: String?
     public let onChooseFallback: (() -> Void)?
     public let onClose: () -> Void
@@ -59,6 +63,10 @@ public struct PanelView: View {
 
     public init(
         state: PanelContentState,
+        activeMode: PanelMode = .doom,
+        geminiWebController: GeminiWebController? = nil,
+        onModeChanged: ((PanelMode) -> Void)? = nil,
+        onOpenInSafari: (() -> Void)? = nil,
         privacyStatusLine: String? = nil,
         onChooseFallback: (() -> Void)? = nil,
         onClose: @escaping () -> Void = {},
@@ -69,6 +77,10 @@ public struct PanelView: View {
         onReviewPrivacy: @escaping () -> Void = {}
     ) {
         self.state = state
+        self.activeMode = activeMode
+        self.geminiWebController = geminiWebController
+        self.onModeChanged = onModeChanged
+        self.onOpenInSafari = onOpenInSafari
         self.privacyStatusLine = privacyStatusLine
         self.onChooseFallback = onChooseFallback
         self.onClose = onClose
@@ -91,48 +103,24 @@ public struct PanelView: View {
                     .frame(height: 32)
                     .padding(.horizontal, DoomTheme.Spacing.m)
 
-                if let privacyStatusLine = privacyStatusLine {
-                    HStack(spacing: DoomTheme.Spacing.xs) {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(DoomTheme.warning)
-                            .font(.caption)
-                        Text(privacyStatusLine)
-                            .font(.caption2)
-                            .foregroundStyle(DoomTheme.textSecondary)
-                            .lineLimit(2)
-                        Spacer()
-                        if let onChooseFallback = onChooseFallback {
-                            Button("Hide Locally") {
-                                onChooseFallback()
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                        }
-                    }
-                    .padding(.horizontal, DoomTheme.Spacing.m)
-                    .padding(.vertical, 4)
-                    .background(DoomTheme.surface.opacity(0.8))
-                }
-
                 // Hairline divider
                 Rectangle()
                     .fill(DoomTheme.steel.opacity(0.6))
                     .frame(height: 1)
 
-                // Content
-                contentView
-                    .padding(DoomTheme.Spacing.m)
-
-                // Footer (if actions exist)
-                if hasFooter {
-                    Rectangle()
-                        .fill(DoomTheme.steel.opacity(0.6))
-                        .frame(height: 1)
-
-                    footerView
-                        .padding(.horizontal, DoomTheme.Spacing.m)
-                        .padding(.vertical, DoomTheme.Spacing.s)
+                #if canImport(WebKit) && canImport(AppKit)
+                if activeMode == .gemini, let controller = geminiWebController {
+                    GeminiWebView(controller: controller, onOpenInSafari: onOpenInSafari)
+                        .frame(
+                            width: PanelGeometry.geminiWebWidth,
+                            height: PanelGeometry.geminiWebHeight - 33
+                        )
+                } else {
+                    doomContentBody
                 }
+                #else
+                doomContentBody
+                #endif
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
@@ -151,7 +139,7 @@ public struct PanelView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
         )
-        .frame(width: PanelGeometry.defaultWidth)
+        .frame(width: activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth)
         .preferredColorScheme(.dark)
         .onKeyPress(.escape) {
             handleEscape()
@@ -159,12 +147,79 @@ public struct PanelView: View {
         }
     }
 
+    @ViewBuilder
+    private var doomContentBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let privacyStatusLine = privacyStatusLine {
+                HStack(spacing: DoomTheme.Spacing.xs) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(DoomTheme.warning)
+                        .font(.caption)
+                    Text(privacyStatusLine)
+                        .font(.caption2)
+                        .foregroundStyle(DoomTheme.textSecondary)
+                        .lineLimit(2)
+                    Spacer()
+                    if let onChooseFallback = onChooseFallback {
+                        Button("Hide Locally") {
+                            onChooseFallback()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
+                }
+                .padding(.horizontal, DoomTheme.Spacing.m)
+                .padding(.vertical, 4)
+                .background(DoomTheme.surface.opacity(0.8))
+
+                Rectangle()
+                    .fill(DoomTheme.steel.opacity(0.6))
+                    .frame(height: 1)
+            }
+
+            // Content
+            contentView
+                .padding(DoomTheme.Spacing.m)
+
+            // Footer (if actions exist)
+            if hasFooter {
+                Rectangle()
+                    .fill(DoomTheme.steel.opacity(0.6))
+                    .frame(height: 1)
+
+                footerView
+                    .padding(.horizontal, DoomTheme.Spacing.m)
+                    .padding(.vertical, DoomTheme.Spacing.s)
+            }
+        }
+    }
+
     private var headerView: some View {
-        HStack {
+        HStack(spacing: DoomTheme.Spacing.s) {
             Text("DOOM")
                 .font(.system(size: 12, weight: .heavy, design: .default))
                 .tracking(3.0)
                 .foregroundStyle(DoomTheme.metal)
+
+            // Segmented mode switcher: DOOM | GEMINI
+            HStack(spacing: 2) {
+                ForEach(PanelMode.allCases) { mode in
+                    Button(action: { onModeChanged?(mode) }) {
+                        Text(mode.displayName)
+                            .font(.system(size: 10, weight: activeMode == mode ? .bold : .medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(activeMode == mode ? DoomTheme.accent.opacity(0.25) : Color.clear)
+                            .foregroundStyle(activeMode == mode ? DoomTheme.accentText : DoomTheme.textSecondary)
+                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Switch to \(mode.displayName) mode")
+                }
+            }
+            .padding(2)
+            .background(DoomTheme.control.opacity(0.8))
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
 
             Spacer()
 
@@ -181,6 +236,9 @@ public struct PanelView: View {
     }
 
     private var isBusy: Bool {
+        if activeMode == .gemini {
+            return false
+        }
         switch state {
         case .acquiring, .requesting:
             return true

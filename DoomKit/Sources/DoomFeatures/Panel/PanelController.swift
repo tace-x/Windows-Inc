@@ -1,6 +1,7 @@
 #if canImport(AppKit)
 import AppKit
 import SwiftUI
+import DoomCore
 
 @MainActor
 @Observable
@@ -13,6 +14,9 @@ public final class PanelController {
 
     public var state: PanelContentState = .empty
 
+    public var activeMode: PanelMode = .doom
+    public let geminiWebController: GeminiWebController
+
     public var onCancelHandler: (() -> Void)?
     public var onCloseHandler: (() -> Void)?
     public var onCopyHandler: (() -> Void)?
@@ -20,6 +24,8 @@ public final class PanelController {
     public var onOpenSettingsHandler: (() -> Void)?
     public var onReviewPrivacyHandler: (() -> Void)?
     public var onPrivacyModeChange: ((Bool) -> Void)?
+    public var onOpenInSafariHandler: (() -> Void)?
+    public var onModeChangedHandler: ((PanelMode) -> Void)?
 
     public private(set) var isPrivacyModeEnabled: Bool = false
     public private(set) var hideLocallyFallbackEnabled: Bool = false
@@ -28,10 +34,21 @@ public final class PanelController {
 
     public init(assistant: AssistantController? = nil) {
         self.assistant = assistant
+        self.geminiWebController = GeminiWebController()
         if let assistant = assistant {
             self.state = PanelContentState(from: assistant.phase)
             bindToAssistant(assistant)
         }
+    }
+
+    public func setMode(_ mode: PanelMode) {
+        guard self.activeMode != mode else { return }
+        self.activeMode = mode
+        if mode == .gemini {
+            _ = geminiWebController.ensureWebViewCreated()
+        }
+        updateHostingView()
+        onModeChangedHandler?(mode)
     }
 
     public func setPrivacyMode(_ enabled: Bool) {
@@ -118,9 +135,12 @@ public final class PanelController {
             return existing
         }
 
+        let initialWidth = activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth
+        let initialHeight = activeMode == .gemini ? PanelGeometry.geminiWebHeight : PanelGeometry.minHeight
         let defaultFrame = PanelGeometry.frame(
-            contentHeight: PanelGeometry.minHeight,
-            visibleFrame: currentScreenVisibleFrame()
+            contentHeight: initialHeight,
+            visibleFrame: currentScreenVisibleFrame(),
+            width: initialWidth
         )
 
         let newPanel = DoomPanel(contentRect: defaultFrame, sharingType: targetSharingType)
@@ -137,6 +157,14 @@ public final class PanelController {
 
         let rootView = PanelView(
             state: self.state,
+            activeMode: self.activeMode,
+            geminiWebController: self.geminiWebController,
+            onModeChanged: { [weak self] newMode in
+                self?.setMode(newMode)
+            },
+            onOpenInSafari: { [weak self] in
+                self?.onOpenInSafariHandler?()
+            },
             privacyStatusLine: (isPrivacyModeEnabled && !hideLocallyFallbackEnabled) ? "Exclusion requested; not confirmed for your sharing method. It may appear on your shared screen." : nil,
             onChooseFallback: { [weak self] in
                 self?.setHideLocallyFallback(true)
@@ -186,6 +214,14 @@ public final class PanelController {
     private func updateHostingView() {
         let rootView = PanelView(
             state: self.state,
+            activeMode: self.activeMode,
+            geminiWebController: self.geminiWebController,
+            onModeChanged: { [weak self] newMode in
+                self?.setMode(newMode)
+            },
+            onOpenInSafari: { [weak self] in
+                self?.onOpenInSafariHandler?()
+            },
             privacyStatusLine: (isPrivacyModeEnabled && !hideLocallyFallbackEnabled) ? "Exclusion requested; not confirmed for your sharing method. It may appear on your shared screen." : nil,
             onChooseFallback: { [weak self] in
                 self?.setHideLocallyFallback(true)
@@ -214,13 +250,20 @@ public final class PanelController {
 
         // If panel is already visible, adjust frame height anchored to top edge
         if isVisible, let p = panel {
-            hostingView?.layoutSubtreeIfNeeded()
-            let fittingHeight = hostingView?.fittingSize.height ?? PanelGeometry.minHeight
             let currentVisible = currentScreenVisibleFrame()
+            let targetWidth = activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth
+            let targetHeight: CGFloat
+            if activeMode == .gemini {
+                targetHeight = PanelGeometry.geminiWebHeight
+            } else {
+                hostingView?.layoutSubtreeIfNeeded()
+                targetHeight = hostingView?.fittingSize.height ?? PanelGeometry.minHeight
+            }
             let newFrame = PanelGeometry.frame(
-                contentHeight: fittingHeight,
+                contentHeight: targetHeight,
                 visibleFrame: currentVisible,
-                userOrigin: userOrigin ?? p.frame.origin
+                userOrigin: userOrigin ?? p.frame.origin,
+                width: targetWidth
             )
             p.setFrame(newFrame, display: true, animate: false)
         }
@@ -237,13 +280,21 @@ public final class PanelController {
         applyExclusionConfiguration()
 
         // Calculate fitting height and target frame
-        hostingView?.layoutSubtreeIfNeeded()
-        let fittingHeight = hostingView?.fittingSize.height ?? PanelGeometry.minHeight
+        let targetWidth = activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth
+        let targetHeight: CGFloat
+        if activeMode == .gemini {
+            _ = geminiWebController.ensureWebViewCreated()
+            targetHeight = PanelGeometry.geminiWebHeight
+        } else {
+            hostingView?.layoutSubtreeIfNeeded()
+            targetHeight = hostingView?.fittingSize.height ?? PanelGeometry.minHeight
+        }
         let screenFrame = currentScreenVisibleFrame()
         let targetFrame = PanelGeometry.frame(
-            contentHeight: fittingHeight,
+            contentHeight: targetHeight,
             visibleFrame: screenFrame,
-            userOrigin: userOrigin
+            userOrigin: userOrigin,
+            width: targetWidth
         )
 
         p.setFrame(targetFrame, display: true)

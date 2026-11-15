@@ -1,6 +1,9 @@
 import Foundation
 import SwiftUI
 import DoomCore
+#if canImport(WebKit)
+import WebKit
+#endif
 
 public struct ProviderCardState: Identifiable, Sendable, Equatable {
     public var id: ProviderID { config.providerID }
@@ -244,6 +247,8 @@ public final class MainWindowModel {
         case routing = "Routing"
         case performance = "Performance"
         case diagnostics = "Diagnostics"
+        case geminiWeb = "Gemini Web"
+        case autonomous = "Autonomous"
 
         public var id: String { rawValue }
 
@@ -255,6 +260,8 @@ public final class MainWindowModel {
             case .routing: return "arrow.triangle.branch"
             case .performance: return "chart.xyaxis.line"
             case .diagnostics: return "stethoscope"
+            case .geminiWeb: return "globe"
+            case .autonomous: return "brain.head.profile"
             }
         }
     }
@@ -271,6 +278,16 @@ public final class MainWindowModel {
     public var exportedReportText: String = ""
     public var modelSearchText: String = ""
     public var modelProviderFilter: ProviderID? = nil
+
+    // Gemini Web State
+    public var isGeminiWebEnabled: Bool = true
+    public var isClearGeminiSessionAlertPresented: Bool = false
+    public var geminiSessionStatusMessage: String? = nil
+
+    // Autonomous Intelligence State
+    public var isAutonomousEnabled: Bool = true
+    public var autonomousLimits: TaskPlanLimits = .default
+    public var activeAutonomousTask: AutonomousTask? = nil
 
     private let context: AppContext
     private let dependencies: Dependencies
@@ -302,6 +319,9 @@ public final class MainWindowModel {
         self.providerPriority = dependencies.getProviderPriorityAction()
         self.isFailoverEnabled = dependencies.getFailoverEnabledAction()
         self.shortcutStatus = dependencies.shortcutStatusProvider()
+        self.isGeminiWebEnabled = dependencies.preferences.isGeminiWebEnabled
+        self.isAutonomousEnabled = dependencies.preferences.isAutonomousIntelligenceEnabled
+        self.autonomousLimits = dependencies.preferences.autonomousLimits
 
         var initialStates: [ProviderID: ProviderCardState] = [:]
         for provider in ProviderID.allCases {
@@ -346,6 +366,9 @@ public final class MainWindowModel {
         self.hasAPIKey = self.providerStates[activeProviderID]?.hasKey ?? false
         self.isPrivacyReviewed = dependencies.preferences.privacyNoticeAcknowledgedVersion >= PrivacyNoticeView.noticeVersion
         self.copyFallbackEnabled = dependencies.preferences.copyFallbackEnabled
+        self.isGeminiWebEnabled = dependencies.preferences.isGeminiWebEnabled
+        self.isAutonomousEnabled = dependencies.preferences.isAutonomousIntelligenceEnabled
+        self.autonomousLimits = dependencies.preferences.autonomousLimits
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
         self.privacyState.windowExclusionApplied = currentPrivacy
@@ -737,5 +760,29 @@ public final class MainWindowModel {
             }
             return true
         }
+    }
+
+    public func setGeminiWebEnabled(_ enabled: Bool) {
+        self.isGeminiWebEnabled = enabled
+        dependencies.preferences.isGeminiWebEnabled = enabled
+    }
+
+    public func setAutonomousEnabled(_ enabled: Bool) {
+        self.isAutonomousEnabled = enabled
+        dependencies.preferences.isAutonomousIntelligenceEnabled = enabled
+    }
+
+    public func updateAutonomousLimits(_ limits: TaskPlanLimits) {
+        self.autonomousLimits = limits
+        dependencies.preferences.autonomousLimits = limits
+    }
+
+    public func clearGeminiSession() async {
+        #if canImport(WebKit)
+        let store = WKWebsiteDataStore.default()
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        await store.removeData(ofTypes: types, modifiedSince: .distantPast)
+        self.geminiSessionStatusMessage = "Gemini Web session cookies and cached data cleared."
+        #endif
     }
 }

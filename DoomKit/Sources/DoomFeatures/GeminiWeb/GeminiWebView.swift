@@ -1,0 +1,172 @@
+#if canImport(WebKit) && canImport(AppKit)
+import WebKit
+import AppKit
+import SwiftUI
+import DoomCore
+
+/// SwiftUI view hosting the genuine Google Gemini Web interface.
+@MainActor
+public struct GeminiWebView: View {
+    @Bindable public var controller: GeminiWebController
+    public var onOpenInSafari: (() -> Void)?
+
+    public init(
+        controller: GeminiWebController,
+        onOpenInSafari: (() -> Void)? = nil
+    ) {
+        self.controller = controller
+        self.onOpenInSafari = onOpenInSafari
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            // Navigation Bar
+            webNavigationToolbar
+
+            // Loading Progress Bar
+            if controller.isLoading {
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .tint(DoomTheme.accent)
+                    .frame(height: 2)
+            } else {
+                Rectangle()
+                    .fill(DoomTheme.steel.opacity(0.2))
+                    .frame(height: 1)
+            }
+
+            // Web Content or Error State
+            ZStack {
+                WKWebViewRepresentable(controller: controller)
+
+                if let error = controller.lastErrorMessage {
+                    errorRecoveryOverlay(message: error)
+                }
+            }
+        }
+        .background(DoomTheme.surface)
+    }
+
+    private var webNavigationToolbar: some View {
+        HStack(spacing: DoomTheme.Spacing.xs) {
+            // Back / Forward Buttons
+            Button(action: { controller.goBack() }) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(controller.canGoBack ? DoomTheme.textPrimary : DoomTheme.textTertiary.opacity(0.3))
+            }
+            .buttonStyle(.plain)
+            .disabled(!controller.canGoBack)
+            .accessibilityLabel("Go back")
+
+            Button(action: { controller.goForward() }) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(controller.canGoForward ? DoomTheme.textPrimary : DoomTheme.textTertiary.opacity(0.3))
+            }
+            .buttonStyle(.plain)
+            .disabled(!controller.canGoForward)
+            .accessibilityLabel("Go forward")
+
+            Button(action: { controller.reload() }) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(DoomTheme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reload page")
+
+            Spacer()
+
+            // Domain Security Badge
+            HStack(spacing: 4) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(DoomTheme.accentText)
+
+                Text("gemini.google.com")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(DoomTheme.textSecondary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(DoomTheme.control)
+            .clipShape(Capsule())
+
+            Spacer()
+
+            // External Safari Fallback
+            if let onOpenInSafari = onOpenInSafari {
+                Button(action: onOpenInSafari) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "safari")
+                            .font(.system(size: 11))
+                        Text("Open in Safari")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(DoomTheme.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(DoomTheme.control)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open genuine Gemini website in Safari")
+            }
+        }
+        .padding(.horizontal, DoomTheme.Spacing.s)
+        .padding(.vertical, 6)
+        .background(DoomTheme.surfaceHigh)
+    }
+
+    private func errorRecoveryOverlay(message: String) -> some View {
+        VStack(spacing: DoomTheme.Spacing.m) {
+            Image(systemName: "network.slash")
+                .font(.system(size: 32))
+                .foregroundStyle(DoomTheme.warning)
+
+            VStack(spacing: 4) {
+                Text("Gemini Web Unavailable")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(DoomTheme.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, DoomTheme.Spacing.l)
+            }
+
+            HStack(spacing: DoomTheme.Spacing.s) {
+                Button("Try Again") {
+                    controller.load()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(DoomTheme.accent)
+
+                if let onOpenInSafari = onOpenInSafari {
+                    Button("Open in Safari") {
+                        onOpenInSafari()
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DoomTheme.surface.opacity(0.95))
+    }
+}
+
+/// AppKit NSViewRepresentable wrapper for WKWebView
+private struct WKWebViewRepresentable: NSViewRepresentable {
+    let controller: GeminiWebController
+
+    func makeNSView(context: Context) -> WKWebView {
+        controller.ensureWebViewCreated()
+    }
+
+    func updateNSView(_ nsView: WKWebView, context: Context) {
+        // Managed internally by GeminiWebController
+    }
+}
+#endif
