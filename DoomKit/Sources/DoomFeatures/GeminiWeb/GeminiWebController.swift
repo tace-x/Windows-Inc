@@ -25,6 +25,24 @@ public final class GeminiWebController: NSObject, WKNavigationDelegate, WKUIDele
     public var lastErrorMessage: String? = nil
     public var isRestrictedOrBlocked: Bool = false
     public var pendingHandoffText: String? = nil
+    public var currentTheme: AppTheme = .dark {
+        didSet {
+            applyCurrentTheme()
+        }
+    }
+
+    public func applyTheme(_ theme: AppTheme) {
+        guard self.currentTheme != theme else { return }
+        self.currentTheme = theme
+    }
+
+    private func applyCurrentTheme() {
+        guard let view = webView else { return }
+        let appearanceName: NSAppearance.Name = (currentTheme == .dark ? .darkAqua : .aqua)
+        view.appearance = NSAppearance(named: appearanceName)
+        let bgColor = (currentTheme == .dark ? NSColor(srgbRed: 0x13/255.0, green: 0x13/255.0, blue: 0x14/255.0, alpha: 1.0) : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0))
+        view.underPageBackgroundColor = bgColor
+    }
 
     public var isHandoffReady: Bool {
         pendingHandoffText != nil
@@ -85,6 +103,10 @@ public final class GeminiWebController: NSObject, WKNavigationDelegate, WKUIDele
         view.navigationDelegate = self
         view.uiDelegate = self
         view.allowsBackForwardNavigationGestures = true
+
+        let appearanceName: NSAppearance.Name = (currentTheme == .dark ? .darkAqua : .aqua)
+        view.appearance = NSAppearance(named: appearanceName)
+        view.underPageBackgroundColor = (currentTheme == .dark ? NSColor(srgbRed: 0x13/255.0, green: 0x13/255.0, blue: 0x14/255.0, alpha: 1.0) : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0))
 
         self.webView = view
         load()

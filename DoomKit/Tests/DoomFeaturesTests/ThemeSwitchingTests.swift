@@ -94,4 +94,28 @@ struct ThemeSwitchingTests {
         #expect(mockPrefs.appTheme == .dark)
         #expect(notifiedTheme == .dark)
     }
+
+    @Test("GeminiWebController applies theme and sets view appearance and underPageBackgroundColor")
+    func geminiWebTheming() {
+        let controller = GeminiWebController()
+        #expect(controller.currentTheme == .dark)
+
+        controller.applyTheme(.light)
+        #expect(controller.currentTheme == .light)
+
+        let webView = controller.ensureWebViewCreated()
+        #expect(webView.appearance?.name == .aqua)
+        let lightRGB = webView.underPageBackgroundColor?.usingColorSpace(.sRGB)
+        #expect(lightRGB?.redComponent == 1.0)
+        #expect(lightRGB?.greenComponent == 1.0)
+        #expect(lightRGB?.blueComponent == 1.0)
+
+        controller.applyTheme(.dark)
+        #expect(controller.currentTheme == .dark)
+        #expect(webView.appearance?.name == .darkAqua)
+        let darkRGB = webView.underPageBackgroundColor?.usingColorSpace(.sRGB)
+        #expect(abs((darkRGB?.redComponent ?? 0.0) - (0x13 / 255.0)) < 0.01)
+        #expect(abs((darkRGB?.greenComponent ?? 0.0) - (0x13 / 255.0)) < 0.01)
+        #expect(abs((darkRGB?.blueComponent ?? 0.0) - (0x14 / 255.0)) < 0.01)
+    }
 }

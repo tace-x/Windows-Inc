@@ -236,11 +236,17 @@ private struct WKWebViewRepresentable: NSViewRepresentable {
     let controller: GeminiWebController
 
     func makeNSView(context: Context) -> WKWebView {
-        controller.ensureWebViewCreated()
+        let view = controller.ensureWebViewCreated()
+        controller.applyTheme(controller.currentTheme)
+        return view
     }
 
     func updateNSView(_ nsView: WKWebView, context: Context) {
-        // Managed internally by GeminiWebController
+        let targetAppearance: NSAppearance.Name = (controller.currentTheme == .dark ? .darkAqua : .aqua)
+        if nsView.appearance?.name != targetAppearance {
+            nsView.appearance = NSAppearance(named: targetAppearance)
+            nsView.underPageBackgroundColor = (controller.currentTheme == .dark ? NSColor(srgbRed: 0x13/255.0, green: 0x13/255.0, blue: 0x14/255.0, alpha: 1.0) : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0))
+        }
     }
 }
 #endif

@@ -243,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let preferences: any PreferencesStoring
     let credentialStore: any CredentialStoring
     let geminiClient: any AIResponding
+    let masterCopyEngine: MasterCopyEngine
 
     @ObservationIgnored var openWindowAction: (() -> Void)?
     @ObservationIgnored private var lastPanelToggleInstant: ContinuousClock.Instant = .now - .seconds(10)
@@ -332,6 +333,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let assistant = AssistantController(dependencies: assistantDeps)
         self.assistantController = assistant
+
+        let copyEngine = MasterCopyEngine(
+            textAcquirer: acquirer,
+            permissions: perms,
+            copyToClipboard: { text in
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                return pb.setString(text, forType: .string)
+            }
+        )
+        self.masterCopyEngine = copyEngine
 
         let controller = PanelController(assistant: assistant)
         controller.activeMode = prefs.activePanelMode
@@ -629,8 +641,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         writeLine("=== END DIAGNOSTICS ===")
     }
 
-    @ObservationIgnored private var lastHandoffInstant: ContinuousClock.Instant = .now - .seconds(10)
-    private let handoffDebounceDuration: Duration = .milliseconds(300)
+    @ObservationIgnored private var lastMasterCopyInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private let masterCopyDebounceDuration: Duration = .milliseconds(300)
 
     func handleShortcutEvent(_ event: ShortcutEvent) {
         switch event {
@@ -641,41 +653,105 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .togglePanel:
             lifecycleLogger.notice("Shortcut event received: togglePanel")
             togglePanel()
-        case .geminiHandoff:
-            lifecycleLogger.notice("Shortcut event received: geminiHandoff")
-            handleGeminiHandoff()
+        case .masterCopy, .geminiHandoff:
+            lifecycleLogger.notice("Shortcut event received: masterCopy")
+            handleMasterCopy()
         }
     }
 
-    func handleGeminiHandoff() {
+    func handleMasterCopy() {
         let now = ContinuousClock.now
-        guard now - lastHandoffInstant >= handoffDebounceDuration else {
-            lifecycleLogger.notice("Ignoring duplicate gemini handoff event within debounce window")
+        guard now - lastMasterCopyInstant >= masterCopyDebounceDuration else {
+            lifecycleLogger.notice("Ignoring duplicate master copy event within debounce window")
             return
         }
-        lastHandoffInstant = now
+        lastMasterCopyInstant = now
 
         Task { @MainActor in
-            let textToHandoff: String
-            do {
-                let selected = try await self.textAcquirer.acquireSelection(
-                    copyFallbackEnabled: self.preferences.copyFallbackEnabled
-                )
-                textToHandoff = selected.value
-            } catch {
-                self.lifecycleLogger.warning("Selection acquisition for Gemini Handoff failed: \(error.localizedDescription, privacy: .public)")
-                textToHandoff = ""
-            }
+            let result = await self.masterCopyEngine.execute(
+                copyFallbackEnabled: self.preferences.copyFallbackEnabled
+            )
+            self.lifecycleLogger.notice("Master copy completed with state: \(result.statusDescription, privacy: .public)")
 
-            self.panelController.setMode(.gemini)
-            if !textToHandoff.isEmpty {
-                self.panelController.geminiWebController.prepareHandoff(text: textToHandoff)
-                let pb = NSPasteboard.general
-                pb.clearContents()
-                pb.setString(textToHandoff, forType: .string)
+            switch result {
+            case .copied(let characterCount):
+                self.showMasterCopyToast(characterCount: characterCount)
+                self.postAccessibilityNotification(result.statusDescription)
+            case .permissionDenied:
+                self.postAccessibilityNotification(result.statusDescription)
+            case .noSelection, .selectionTooLarge, .failed, .idle, .acquiring:
+                self.postAccessibilityNotification(result.statusDescription)
             }
-            self.panelController.show(deliberateUserAction: true)
         }
+    }
+
+    @ObservationIgnored private var toastWindow: MasterCopyToastWindow?
+    @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
+
+    private func showMasterCopyToast(characterCount: Int) {
+        toastDismissTask?.cancel()
+
+        let currentScreen = NSScreen.main ?? NSScreen.screens.first
+        guard let screen = currentScreen else { return }
+
+        let toastView = MasterCopyToastView(characterCount: characterCount, theme: preferences.appTheme)
+        let hostingView = NSHostingView(rootView: toastView)
+
+        let size = hostingView.fittingSize
+        let screenFrame = screen.visibleFrame
+        let x = screenFrame.midX - (size.width / 2.0)
+        let y = screenFrame.maxY - size.height - 24.0
+
+        let rect = NSRect(x: x, y: y, width: size.width, height: size.height)
+
+        let window: MasterCopyToastWindow
+        if let existing = toastWindow {
+            window = existing
+            window.setFrame(rect, display: true)
+            window.contentView = hostingView
+        } else {
+            window = MasterCopyToastWindow(
+                contentRect: rect,
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            window.level = .floating
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.hasShadow = false
+            window.ignoresMouseEvents = true
+            window.collectionBehavior = [.canJoinAllSpaces, .transient]
+            window.contentView = hostingView
+            self.toastWindow = window
+        }
+
+        window.alphaValue = 1.0
+        window.orderFrontRegardless()
+
+        toastDismissTask = Task { @MainActor [weak self, weak window] in
+            try? await Task.sleep(for: .milliseconds(1800))
+            guard !Task.isCancelled, let win = window else { return }
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.25
+                win.animator().alphaValue = 0.0
+            }, completionHandler: {
+                win.orderOut(nil)
+                self?.toastWindow = nil
+            })
+        }
+    }
+
+    private func postAccessibilityNotification(_ announcement: String) {
+        guard let app = NSApp else { return }
+        NSAccessibility.post(
+            element: app,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: announcement,
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ]
+        )
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -786,6 +862,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func quit() {
         NSApp.terminate(nil)
+    }
+}
+
+@MainActor
+final class MasterCopyToastWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+struct MasterCopyToastView: View {
+    let characterCount: Int
+    let theme: AppTheme
+
+    var formattedCount: String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        return formatter.string(from: NSNumber(value: characterCount)) ?? "\(characterCount)"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(theme == .dark ? DoomTheme.rawDarkAccentText.color : DoomTheme.rawLightAccentText.color)
+
+            Text("Copied successfully · \(formattedCount) characters")
+                .font(.system(size: 12, weight: .medium, design: .default))
+                .foregroundStyle(theme == .dark ? DoomTheme.rawDarkTextPrimary.color : DoomTheme.rawLightTextPrimary.color)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(theme == .dark ? DoomTheme.rawDarkBgHigh.color.opacity(0.95) : DoomTheme.rawLightBgHigh.color.opacity(0.95))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(
+                    (theme == .dark ? DoomTheme.rawDarkSteel.color : DoomTheme.rawLightSteel.color).opacity(0.4),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 3)
     }
 }
 

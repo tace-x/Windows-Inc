@@ -44,6 +44,8 @@ public final class PanelController: NSObject, NSWindowDelegate {
         self.geminiWebController = GeminiWebController()
         super.init()
 
+        self.geminiWebController.applyTheme(self.currentTheme)
+
         if let assistant = assistant {
             self.state = PanelContentState(from: assistant.phase)
             bindToAssistant(assistant)
@@ -89,6 +91,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
         guard self.currentTheme != theme else { return }
         self.currentTheme = theme
         DoomTheme.currentTheme = theme
+        geminiWebController.applyTheme(theme)
         updateHostingView()
         onThemeChangedHandler?(theme)
     }
@@ -408,6 +411,27 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public func windowDidMove(_ notification: Notification) {
         guard let p = panel, p.wasMovedByUser else { return }
         self.userOrigin = p.frame.origin
+        onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
+    }
+
+    public func windowDidEndLiveResize(_ notification: Notification) {
+        guard let p = panel else { return }
+        let minSize = PanelGeometry.minSize(for: activeMode)
+        let clamped = PanelGeometry.validateAndClampFrame(
+            candidate: p.frame,
+            allScreens: NSScreen.screens.map(\.visibleFrame),
+            defaultScreen: currentScreenVisibleFrame(),
+            minSize: minSize
+        )
+        if clamped != p.frame {
+            p.setFrame(clamped, display: true, animate: false)
+        }
+        self.userOrigin = clamped.origin
+        if activeMode == .doom {
+            self.lastDoomSize = clamped.size
+        } else {
+            self.lastGeminiSize = clamped.size
+        }
         onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
     }
 

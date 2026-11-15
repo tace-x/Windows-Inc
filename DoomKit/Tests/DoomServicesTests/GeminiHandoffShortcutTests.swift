@@ -12,7 +12,7 @@ struct GeminiHandoffShortcutTests {
         func openAccessibilitySettings() {}
     }
 
-    @Test("SystemShortcutMonitor yields geminiHandoff event")
+    @Test("SystemShortcutMonitor yields masterCopy event")
     func handoffEventYielding() async throws {
         let monitor = SystemShortcutMonitor(permissions: MockPerms())
 
@@ -28,11 +28,11 @@ struct GeminiHandoffShortcutTests {
         }
 
         try await Task.sleep(for: .milliseconds(50))
-        monitor.handleHandoffShortcut()
+        monitor.handleMasterCopyShortcut()
 
         let events = await task.value
         #expect(events.count == 1)
-        #expect(events.first == .geminiHandoff)
+        #expect(events.first == .masterCopy)
     }
 
     @Test("SystemShortcutMonitor debounces duplicate handoff triggers within 300ms")

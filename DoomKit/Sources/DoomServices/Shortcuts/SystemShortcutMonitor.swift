@@ -311,18 +311,18 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
         if hotKeyID == 2 {
             if isHandoffHotKeyHeld {
-                logger.notice("Ignoring repeat handoff hotkey press while key is held down")
+                logger.notice("Ignoring repeat master copy hotkey press while key is held down")
                 return
             }
             isHandoffHotKeyHeld = true
 
             guard now - lastHandoffInstant >= hotKeyDebounceDuration else {
-                logger.notice("Ignoring duplicate/rapid handoff hotkey press within debounce window")
+                logger.notice("Ignoring duplicate/rapid master copy hotkey press within debounce window")
                 return
             }
             lastHandoffInstant = now
-            logger.notice("Control+Shift+Space hotkey pressed. Triggering Gemini Handoff.")
-            continuation.yield(.geminiHandoff)
+            logger.notice("Control+Shift+Space hotkey pressed. Triggering Master Copy.")
+            continuation.yield(.masterCopy)
         } else {
             if isHotKeyHeld {
                 logger.notice("Ignoring repeat hotkey press while key is held down")
@@ -340,15 +340,19 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         }
     }
 
-    public func handleHandoffShortcut() {
+    public func handleMasterCopyShortcut() {
         let now = ContinuousClock.now
         guard now - lastHandoffInstant >= hotKeyDebounceDuration else {
-            logger.notice("Ignoring duplicate/rapid handoff press within debounce window")
+            logger.notice("Ignoring duplicate/rapid master copy press within debounce window")
             return
         }
         lastHandoffInstant = now
-        logger.notice("Gemini Handoff shortcut triggered.")
-        continuation.yield(.geminiHandoff)
+        logger.notice("Master Copy shortcut triggered.")
+        continuation.yield(.masterCopy)
+    }
+
+    public func handleHandoffShortcut() {
+        handleMasterCopyShortcut()
     }
 
     func handleCarbonHotKey() {

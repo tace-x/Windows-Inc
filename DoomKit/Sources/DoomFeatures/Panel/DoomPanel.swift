@@ -55,6 +55,7 @@ public final class DoomPanel: NSPanel {
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.hidesOnDeactivate = false
         self.becomesKeyOnlyIfNeeded = true
+        self.isMovable = true
         self.isMovableByWindowBackground = false
         self.isReleasedWhenClosed = false
         self.backgroundColor = .clear

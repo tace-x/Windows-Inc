@@ -2223,9 +2223,9 @@ public struct MainWindowView: View {
                         description: "Acquires selected text in any app and queries the active AI provider in DOOM mode."
                     )
                     shortcutReferenceRow(
-                        title: "Shortcut B: Gemini Web Selection Handoff",
+                        title: "Shortcut B: Master Copy",
                         keys: "⌃ + ⇧ + Space",
-                        description: "Acquires selected text, switches to GEMINI mode, and transfers text into composer without auto-submitting."
+                        description: "Acquires selected text in any app, validates, and copies it directly to your system clipboard."
                     )
                     shortcutReferenceRow(
                         title: "Toggle Floating Panel",

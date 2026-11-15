@@ -208,59 +208,64 @@ public struct PanelView: View {
     }
 
     private var headerView: some View {
-        HStack(spacing: DoomTheme.Spacing.s) {
-            Text("DOOM")
-                .font(.system(size: 12, weight: .heavy, design: .default))
-                .tracking(3.0)
-                .foregroundStyle(DoomTheme.metal)
+        ZStack {
+            WindowDragHandle()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            // Segmented mode switcher: DOOM | GEMINI
-            HStack(spacing: 2) {
-                ForEach(PanelMode.allCases) { mode in
-                    Button(action: { onModeChanged?(mode) }) {
-                        Text(mode.displayName)
-                            .font(.system(size: 10, weight: activeMode == mode ? .bold : .medium))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(activeMode == mode ? DoomTheme.accent.opacity(0.25) : Color.clear)
-                            .foregroundStyle(activeMode == mode ? DoomTheme.accentText : DoomTheme.textSecondary)
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+            HStack(spacing: DoomTheme.Spacing.s) {
+                Text("DOOM")
+                    .font(.system(size: 12, weight: .heavy, design: .default))
+                    .tracking(3.0)
+                    .foregroundStyle(DoomTheme.metal)
+                    .allowsHitTesting(false)
+
+                // Segmented mode switcher: DOOM | GEMINI
+                HStack(spacing: 2) {
+                    ForEach(PanelMode.allCases) { mode in
+                        Button(action: { onModeChanged?(mode) }) {
+                            Text(mode.displayName)
+                                .font(.system(size: 10, weight: activeMode == mode ? .bold : .medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(activeMode == mode ? DoomTheme.accent.opacity(0.25) : Color.clear)
+                                .foregroundStyle(activeMode == mode ? DoomTheme.accentText : DoomTheme.textSecondary)
+                                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Switch to \(mode.displayName) mode")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Switch to \(mode.displayName) mode")
                 }
-            }
-            .padding(2)
-            .background(DoomTheme.control.opacity(0.8))
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                .padding(2)
+                .background(DoomTheme.control.opacity(0.8))
+                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
 
-            Spacer()
+                Spacer()
 
-            // Dynamic Theme Switcher
-            Button(action: {
-                let nextTheme: AppTheme = (currentTheme == .dark ? .light : .dark)
-                onThemeChanged?(nextTheme)
-            }) {
-                Image(systemName: currentTheme == .dark ? "sun.max" : "moon.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(DoomTheme.textSecondary)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Switch to \(currentTheme == .dark ? "Light" : "Dark") mode")
+                // Dynamic Theme Switcher
+                Button(action: {
+                    let nextTheme: AppTheme = (currentTheme == .dark ? .light : .dark)
+                    onThemeChanged?(nextTheme)
+                }) {
+                    Image(systemName: currentTheme == .dark ? "sun.max" : "moon.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DoomTheme.textSecondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Switch to \(currentTheme == .dark ? "Light" : "Dark") mode")
 
-            Button(action: handleCloseButton) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(DoomTheme.textSecondary)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
+                Button(action: handleCloseButton) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(DoomTheme.textSecondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isBusy ? "Cancel" : "Close")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isBusy ? "Cancel" : "Close")
         }
-        .background(WindowDragHandle())
     }
 
     private var isBusy: Bool {

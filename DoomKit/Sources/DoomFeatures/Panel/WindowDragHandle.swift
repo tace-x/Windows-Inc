@@ -18,6 +18,17 @@ public struct WindowDragHandle: NSViewRepresentable {
             true
         }
 
+        public override func mouseDown(with event: NSEvent) {
+            if let window = self.window {
+                if let panel = window as? DoomPanel {
+                    panel.wasMovedByUser = true
+                }
+                window.performDrag(with: event)
+            } else {
+                super.mouseDown(with: event)
+            }
+        }
+
         public override func mouseDragged(with event: NSEvent) {
             super.mouseDragged(with: event)
             if let panel = self.window as? DoomPanel {
