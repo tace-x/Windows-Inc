@@ -11,33 +11,37 @@ public enum PanelGeometry {
     public static let screenHeightFraction: CGFloat = 0.70
     public static let screenMargin: CGFloat = 16.0
 
-    // Phase 4.1 Resizable Workspace Dimensions
-    public static let doomDefaultWidth: CGFloat = 560.0
-    public static let doomDefaultHeight: CGFloat = 460.0
-    public static let doomMinWidth: CGFloat = 380.0
-    public static let doomMinHeight: CGFloat = 300.0
+    // Phase 4.4 Unified Shared Workspace Dimensions
+    public static let sharedDefaultWidth: CGFloat = 680.0
+    public static let sharedDefaultHeight: CGFloat = 520.0
+    public static let sharedMinWidth: CGFloat = 380.0
+    public static let sharedMinHeight: CGFloat = 300.0
 
-    public static let geminiDefaultWidth: CGFloat = 900.0
-    public static let geminiDefaultHeight: CGFloat = 700.0
-    public static let geminiMinWidth: CGFloat = 520.0
-    public static let geminiMinHeight: CGFloat = 420.0
+    public static var sharedDefaultSize: CGSize {
+        CGSize(width: sharedDefaultWidth, height: sharedDefaultHeight)
+    }
+
+    public static var sharedMinSize: CGSize {
+        CGSize(width: sharedMinWidth, height: sharedMinHeight)
+    }
+
+    // Compatibility dimensions pointing to unified workspace
+    public static let doomDefaultWidth: CGFloat = sharedDefaultWidth
+    public static let doomDefaultHeight: CGFloat = sharedDefaultHeight
+    public static let doomMinWidth: CGFloat = sharedMinWidth
+    public static let doomMinHeight: CGFloat = sharedMinHeight
+
+    public static let geminiDefaultWidth: CGFloat = sharedDefaultWidth
+    public static let geminiDefaultHeight: CGFloat = sharedDefaultHeight
+    public static let geminiMinWidth: CGFloat = sharedMinWidth
+    public static let geminiMinHeight: CGFloat = sharedMinHeight
 
     public static func defaultSize(for mode: PanelMode) -> CGSize {
-        switch mode {
-        case .doom:
-            return CGSize(width: doomDefaultWidth, height: doomDefaultHeight)
-        case .gemini:
-            return CGSize(width: geminiDefaultWidth, height: geminiDefaultHeight)
-        }
+        sharedDefaultSize
     }
 
     public static func minSize(for mode: PanelMode) -> CGSize {
-        switch mode {
-        case .doom:
-            return CGSize(width: doomMinWidth, height: doomMinHeight)
-        case .gemini:
-            return CGSize(width: geminiMinWidth, height: geminiMinHeight)
-        }
+        sharedMinSize
     }
 
     public static func clampedHeight(
@@ -56,7 +60,7 @@ public enum PanelGeometry {
         userOrigin: CGPoint? = nil,
         width: CGFloat = defaultWidth
     ) -> CGRect {
-        let cap = (width == geminiWebWidth || width == geminiDefaultWidth) ? max(maxHeightCap, geminiDefaultHeight) : maxHeightCap
+        let cap = (width == geminiWebWidth || width == geminiDefaultWidth || width == sharedDefaultWidth) ? max(maxHeightCap, max(geminiWebHeight, geminiDefaultHeight)) : maxHeightCap
         let height = clampedHeight(requested: contentHeight, screenVisibleHeight: visibleFrame.height, maxCap: cap)
 
         if let origin = userOrigin {

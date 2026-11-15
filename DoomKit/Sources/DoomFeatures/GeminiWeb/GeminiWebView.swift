@@ -8,15 +8,18 @@ import DoomCore
 @MainActor
 public struct GeminiWebView: View {
     @Bindable public var controller: GeminiWebController
+    public var currentTheme: AppTheme
     public var onOpenInSafari: (() -> Void)?
     public var onCopyHandoff: ((String) -> Void)?
 
     public init(
         controller: GeminiWebController,
+        currentTheme: AppTheme = .dark,
         onOpenInSafari: (() -> Void)? = nil,
         onCopyHandoff: ((String) -> Void)? = nil
     ) {
         self.controller = controller
+        self.currentTheme = currentTheme
         self.onOpenInSafari = onOpenInSafari
         self.onCopyHandoff = onCopyHandoff
     }
@@ -26,7 +29,7 @@ public struct GeminiWebView: View {
             // Navigation Bar
             webNavigationToolbar
 
-            // Loading Progress Bar
+            // Loading Progress Bar or Hairline Separator
             if controller.isLoading {
                 ProgressView()
                     .progressViewStyle(.linear)
@@ -34,7 +37,7 @@ public struct GeminiWebView: View {
                     .frame(height: 2)
             } else {
                 Rectangle()
-                    .fill(DoomTheme.steel.opacity(0.2))
+                    .fill(DoomTheme.separator)
                     .frame(height: 1)
             }
 
@@ -45,15 +48,17 @@ public struct GeminiWebView: View {
 
             // Web Content or Error State
             ZStack {
-                WKWebViewRepresentable(controller: controller)
+                WKWebViewRepresentable(controller: controller, theme: currentTheme)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if let error = controller.lastErrorMessage {
                     errorRecoveryOverlay(message: error)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DoomTheme.surface)
+        .background(DoomTheme.primaryBackground)
     }
 
     private func handoffBanner(text: String) -> some View {
@@ -112,10 +117,10 @@ public struct GeminiWebView: View {
         }
         .padding(.horizontal, DoomTheme.Spacing.m)
         .padding(.vertical, 6)
-        .background(DoomTheme.surface.opacity(0.95))
+        .background(DoomTheme.toolbarBackground)
         .overlay(
             Rectangle()
-                .fill(DoomTheme.accent.opacity(0.3))
+                .fill(DoomTheme.separator)
                 .frame(height: 1),
             alignment: .bottom
         )
@@ -127,7 +132,7 @@ public struct GeminiWebView: View {
             Button(action: { controller.goBack() }) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(controller.canGoBack ? DoomTheme.textPrimary : DoomTheme.textTertiary.opacity(0.3))
+                    .foregroundStyle(controller.canGoBack ? DoomTheme.navIconPrimary : DoomTheme.textTertiary.opacity(0.3))
             }
             .buttonStyle(.plain)
             .disabled(!controller.canGoBack)
@@ -136,7 +141,7 @@ public struct GeminiWebView: View {
             Button(action: { controller.goForward() }) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(controller.canGoForward ? DoomTheme.textPrimary : DoomTheme.textTertiary.opacity(0.3))
+                    .foregroundStyle(controller.canGoForward ? DoomTheme.navIconPrimary : DoomTheme.textTertiary.opacity(0.3))
             }
             .buttonStyle(.plain)
             .disabled(!controller.canGoForward)
@@ -145,7 +150,7 @@ public struct GeminiWebView: View {
             Button(action: { controller.reload() }) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomTheme.navIconSecondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Reload page")
@@ -160,12 +165,16 @@ public struct GeminiWebView: View {
 
                 Text("gemini.google.com")
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomTheme.textPrimary)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(DoomTheme.control)
+            .background(DoomTheme.badgeBackground)
             .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(DoomTheme.separator, lineWidth: 1)
+            )
 
             Spacer()
 
@@ -178,11 +187,15 @@ public struct GeminiWebView: View {
                         Text("Open in Safari")
                             .font(.system(size: 11, weight: .medium))
                     }
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomTheme.navIconSecondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(DoomTheme.control)
+                    .background(DoomTheme.badgeBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(DoomTheme.separator, lineWidth: 1)
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open genuine Gemini website in Safari")
@@ -190,7 +203,13 @@ public struct GeminiWebView: View {
         }
         .padding(.horizontal, DoomTheme.Spacing.s)
         .padding(.vertical, 6)
-        .background(DoomTheme.surfaceHigh)
+        .background(DoomTheme.toolbarBackground)
+        .overlay(
+            Rectangle()
+                .fill(DoomTheme.separator)
+                .frame(height: 1),
+            alignment: .bottom
+        )
     }
 
     private func errorRecoveryOverlay(message: String) -> some View {
@@ -227,25 +246,83 @@ public struct GeminiWebView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DoomTheme.surface.opacity(0.95))
+        .background(DoomTheme.primaryBackground.opacity(0.95))
+    }
+}
+
+/// Dedicated native AppKit container for WKWebView enforcing strict Auto Layout pinning
+/// and preventing intrinsic content size feedback loops with SwiftUI.
+@MainActor
+public final class WKWebViewHostContainerView: NSView {
+    private weak var hostedWebView: WKWebView?
+
+    public init(webView: WKWebView) {
+        self.hostedWebView = webView
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+
+        if webView.superview != nil {
+            webView.removeFromSuperview()
+        }
+
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(webView)
+
+        NSLayoutConstraint.activate([
+            webView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            webView.topAnchor.constraint(equalTo: topAnchor),
+            webView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+
+        webView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        webView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        webView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        webView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+    }
+
+    public required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    public override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
 }
 
 /// AppKit NSViewRepresentable wrapper for WKWebView
 private struct WKWebViewRepresentable: NSViewRepresentable {
     let controller: GeminiWebController
+    let theme: AppTheme
 
-    func makeNSView(context: Context) -> WKWebView {
+    func makeNSView(context: Context) -> WKWebViewHostContainerView {
         let view = controller.ensureWebViewCreated()
-        controller.applyTheme(controller.currentTheme)
-        return view
+        controller.applyTheme(theme)
+        return WKWebViewHostContainerView(webView: view)
     }
 
-    func updateNSView(_ nsView: WKWebView, context: Context) {
-        let targetAppearance: NSAppearance.Name = (controller.currentTheme == .dark ? .darkAqua : .aqua)
+    func updateNSView(_ container: WKWebViewHostContainerView, context: Context) {
+        guard let nsView = controller.webView else { return }
+        if nsView.superview != container {
+            if nsView.superview != nil {
+                nsView.removeFromSuperview()
+            }
+            nsView.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(nsView)
+            NSLayoutConstraint.activate([
+                nsView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                nsView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                nsView.topAnchor.constraint(equalTo: container.topAnchor),
+                nsView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            ])
+        }
+
+        let targetAppearance: NSAppearance.Name = (theme == .dark ? .darkAqua : .aqua)
         if nsView.appearance?.name != targetAppearance {
             nsView.appearance = NSAppearance(named: targetAppearance)
-            nsView.underPageBackgroundColor = (controller.currentTheme == .dark ? NSColor(srgbRed: 0x13/255.0, green: 0x13/255.0, blue: 0x14/255.0, alpha: 1.0) : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0))
+            nsView.underPageBackgroundColor = (theme == .dark
+                ? NSColor(srgbRed: 0x13/255.0, green: 0x13/255.0, blue: 0x14/255.0, alpha: 1.0)
+                : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0))
         }
     }
 }

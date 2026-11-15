@@ -152,6 +152,35 @@ public enum DoomTheme {
         currentTheme == .dark ? rawDarkPrimaryButtonText.color : rawLightPrimaryButtonText.color
     }
 
+    // Phase 4.4 Centralized Theme Colors
+    @MainActor public static var primaryBackground: Color {
+        currentTheme == .dark ? rawDarkBgDeep.color : rawLightBgDeep.color
+    }
+
+    @MainActor public static var secondaryBackground: Color {
+        currentTheme == .dark ? rawDarkSurface.color : rawLightSurface.color
+    }
+
+    @MainActor public static var toolbarBackground: Color {
+        currentTheme == .dark ? rawDarkBgDeep.color : rawLightBgDeep.color
+    }
+
+    @MainActor public static var separator: Color {
+        currentTheme == .dark ? rawDarkSteel.color.opacity(0.4) : rawLightSteel.color.opacity(0.4)
+    }
+
+    @MainActor public static var navIconPrimary: Color {
+        currentTheme == .dark ? rawDarkTextPrimary.color : rawLightTextPrimary.color
+    }
+
+    @MainActor public static var navIconSecondary: Color {
+        currentTheme == .dark ? rawDarkTextSecondary.color : rawLightTextSecondary.color
+    }
+
+    @MainActor public static var badgeBackground: Color {
+        currentTheme == .dark ? rawDarkControl.color : rawLightControl.color
+    }
+
     // Dynamic Gradients
     @MainActor public static var background: LinearGradient {
         LinearGradient(

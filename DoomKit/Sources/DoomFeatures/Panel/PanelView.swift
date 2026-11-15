@@ -111,13 +111,14 @@ public struct PanelView: View {
 
                 // Hairline divider
                 Rectangle()
-                    .fill(DoomTheme.steel.opacity(0.6))
+                    .fill(DoomTheme.separator)
                     .frame(height: 1)
 
                 #if canImport(WebKit) && canImport(AppKit)
                 if activeMode == .gemini, let controller = geminiWebController {
                     GeminiWebView(
                         controller: controller,
+                        currentTheme: currentTheme,
                         onOpenInSafari: onOpenInSafari,
                         onCopyHandoff: { text in
                             let pb = NSPasteboard.general
@@ -139,7 +140,7 @@ public struct PanelView: View {
         .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
         .overlay(
             RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.6), lineWidth: 1)
+                .stroke(DoomTheme.separator, lineWidth: 1)
         )
         // Brushed metal inner top highlight
         .overlay(
@@ -186,7 +187,7 @@ public struct PanelView: View {
                 .background(DoomTheme.surface.opacity(0.8))
 
                 Rectangle()
-                    .fill(DoomTheme.steel.opacity(0.6))
+                    .fill(DoomTheme.separator)
                     .frame(height: 1)
             }
 
@@ -197,7 +198,7 @@ public struct PanelView: View {
             // Footer (if actions exist)
             if hasFooter {
                 Rectangle()
-                    .fill(DoomTheme.steel.opacity(0.6))
+                    .fill(DoomTheme.separator)
                     .frame(height: 1)
 
                 footerView

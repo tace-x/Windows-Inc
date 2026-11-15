@@ -805,6 +805,7 @@ public final class MainWindowModel {
     public func resetPanelLayout() {
         dependencies.resetLayoutAction?()
         dependencies.preferences.lastPanelOrigin = nil
+        dependencies.preferences.lastPanelSize = nil
         dependencies.preferences.lastDoomPanelSize = nil
         dependencies.preferences.lastGeminiPanelSize = nil
     }

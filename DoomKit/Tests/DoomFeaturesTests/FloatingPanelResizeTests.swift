@@ -1,6 +1,9 @@
 import Testing
 import Foundation
 import CoreGraphics
+#if canImport(AppKit)
+import AppKit
+#endif
 import DoomCore
 @testable import DoomFeatures
 
@@ -9,33 +12,28 @@ struct FloatingPanelResizeTests {
     let standardScreen = CGRect(x: 0, y: 0, width: 1440, height: 900)
     let secondaryScreen = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
 
-    @Test("Mode dimensions: defaults and minimum constraints")
+    @Test("Mode dimensions: shared defaults and minimum constraints")
     func modeDimensionsConstants() {
-        #expect(PanelGeometry.doomDefaultWidth == 560.0)
-        #expect(PanelGeometry.doomDefaultHeight == 460.0)
-        #expect(PanelGeometry.doomMinWidth == 380.0)
-        #expect(PanelGeometry.doomMinHeight == 300.0)
-
-        #expect(PanelGeometry.geminiDefaultWidth == 900.0)
-        #expect(PanelGeometry.geminiDefaultHeight == 700.0)
-        #expect(PanelGeometry.geminiMinWidth == 520.0)
-        #expect(PanelGeometry.geminiMinHeight == 420.0)
+        #expect(PanelGeometry.sharedDefaultWidth == 680.0)
+        #expect(PanelGeometry.sharedDefaultHeight == 520.0)
+        #expect(PanelGeometry.sharedMinWidth == 380.0)
+        #expect(PanelGeometry.sharedMinHeight == 300.0)
 
         let doomDef = PanelGeometry.defaultSize(for: .doom)
-        #expect(doomDef.width == 560.0)
-        #expect(doomDef.height == 460.0)
+        #expect(doomDef.width == 680.0)
+        #expect(doomDef.height == 520.0)
 
         let geminiDef = PanelGeometry.defaultSize(for: .gemini)
-        #expect(geminiDef.width == 900.0)
-        #expect(geminiDef.height == 700.0)
+        #expect(geminiDef.width == 680.0)
+        #expect(geminiDef.height == 520.0)
 
         let doomMin = PanelGeometry.minSize(for: .doom)
         #expect(doomMin.width == 380.0)
         #expect(doomMin.height == 300.0)
 
         let geminiMin = PanelGeometry.minSize(for: .gemini)
-        #expect(geminiMin.width == 520.0)
-        #expect(geminiMin.height == 420.0)
+        #expect(geminiMin.width == 380.0)
+        #expect(geminiMin.height == 300.0)
     }
 
     @Test("Boundary Clamping: Off-screen candidate repositions safely to top-right of default screen")
@@ -87,7 +85,7 @@ struct FloatingPanelResizeTests {
         #expect(clampedOverflow.minX >= secondaryScreen.minX + 16)
     }
 
-    @Test("PanelController mode switching updates dimensions and minimum constraints")
+    @Test("PanelController unified workspace: mode switching preserves exact dimensions and position")
     func controllerModeSwitching() {
         let controller = PanelController()
         #expect(controller.activeMode == .doom)
@@ -98,40 +96,63 @@ struct FloatingPanelResizeTests {
             return
         }
 
-        #expect(panel.minSize.width == PanelGeometry.doomMinWidth)
-        #expect(panel.minSize.height == PanelGeometry.doomMinHeight)
+        #expect(panel.minSize.width == PanelGeometry.sharedMinWidth)
+        #expect(panel.minSize.height == PanelGeometry.sharedMinHeight)
 
-        // Switch to GEMINI mode
+        // Simulate user resizing DOOM to 850 × 650
+        let resizedDOOM = CGRect(x: panel.frame.origin.x, y: panel.frame.origin.y, width: 850, height: 650)
+        panel.setFrame(resizedDOOM, display: true)
+        controller.windowDidResize(Notification(name: NSWindow.didResizeNotification, object: panel))
+        #expect(panel.frame.width == 850)
+        #expect(panel.frame.height == 650)
+
+        // Switch to GEMINI mode -> Must occupy the exact same 850 × 650 panel
         controller.setMode(.gemini)
         #expect(controller.activeMode == .gemini)
-        #expect(panel.minSize.width == PanelGeometry.geminiMinWidth)
-        #expect(panel.minSize.height == PanelGeometry.geminiMinHeight)
-        #expect(panel.frame.width >= PanelGeometry.geminiMinWidth)
-        #expect(panel.frame.height >= PanelGeometry.geminiMinHeight)
+        #expect(panel.frame.width == 850)
+        #expect(panel.frame.height == 650)
+        #expect(panel.minSize.width == PanelGeometry.sharedMinWidth)
+        #expect(panel.minSize.height == PanelGeometry.sharedMinHeight)
 
-        // Switch back to DOOM mode
+        // Simulate user resizing GEMINI to 1000 × 750
+        let resizedGemini = CGRect(x: panel.frame.origin.x, y: panel.frame.origin.y, width: 1000, height: 750)
+        panel.setFrame(resizedGemini, display: true)
+        controller.windowDidResize(Notification(name: NSWindow.didResizeNotification, object: panel))
+        #expect(panel.frame.width == 1000)
+        #expect(panel.frame.height == 750)
+
+        // Switch back to DOOM mode -> Must occupy the exact same 1000 × 750 panel
         controller.setMode(.doom)
         #expect(controller.activeMode == .doom)
-        #expect(panel.minSize.width == PanelGeometry.doomMinWidth)
-        #expect(panel.minSize.height == PanelGeometry.doomMinHeight)
+        #expect(panel.frame.width == 1000)
+        #expect(panel.frame.height == 750)
+
+        // Switch back to GEMINI mode -> Still occupies the exact same 1000 × 750 panel
+        controller.setMode(.gemini)
+        #expect(controller.activeMode == .gemini)
+        #expect(panel.frame.width == 1000)
+        #expect(panel.frame.height == 750)
     }
 
-    @Test("PanelController resetLayout restores defaults and clears custom positions")
+    @Test("PanelController resetLayout restores shared defaults and clears custom positions")
     func controllerResetLayout() {
         let controller = PanelController()
         controller.userOrigin = CGPoint(x: 100, y: 200)
-        controller.lastDoomSize = CGSize(width: 700, height: 500)
-        controller.lastGeminiSize = CGSize(width: 1000, height: 800)
+        controller.lastPanelSize = CGSize(width: 1000, height: 800)
 
         var notifiedOrigin: CGPoint? = CGPoint(x: 1, y: 1)
-        controller.onLayoutChangedHandler = { origin, _, _ in
+        var notifiedSize: CGSize? = CGSize(width: 1, height: 1)
+        controller.onSharedLayoutChangedHandler = { origin, size in
             notifiedOrigin = origin
+            notifiedSize = size
         }
 
         controller.resetLayout()
         #expect(controller.userOrigin == nil)
+        #expect(controller.lastPanelSize == nil)
         #expect(controller.lastDoomSize == nil)
         #expect(controller.lastGeminiSize == nil)
         #expect(notifiedOrigin == nil)
+        #expect(notifiedSize == nil)
     }
 }

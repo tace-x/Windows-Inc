@@ -19,6 +19,7 @@ private struct AppPreferences: PreferencesStoring {
     private let appThemeKey = "appTheme"
     private let restorePanelLayoutKey = "restorePanelLayout"
     private let lastPanelOriginKey = "lastPanelOrigin"
+    private let lastSharedPanelSizeKey = "lastSharedPanelSize"
     private let lastDoomPanelSizeKey = "lastDoomPanelSize"
     private let lastGeminiPanelSizeKey = "lastGeminiPanelSize"
     private let providerConfigPrefix = "providerConfig_"
@@ -179,38 +180,39 @@ private struct AppPreferences: PreferencesStoring {
         }
     }
 
-    var lastDoomPanelSize: PanelSize? {
+    var lastPanelSize: PanelSize? {
         get {
-            guard let data = UserDefaults.standard.data(forKey: lastDoomPanelSizeKey),
-                  let size = try? JSONDecoder().decode(PanelSize.self, from: data) else {
-                return nil
+            if let data = UserDefaults.standard.data(forKey: lastSharedPanelSizeKey),
+               let size = try? JSONDecoder().decode(PanelSize.self, from: data) {
+                return size
             }
-            return size
+            if let data = UserDefaults.standard.data(forKey: lastDoomPanelSizeKey),
+               let size = try? JSONDecoder().decode(PanelSize.self, from: data) {
+                return size
+            }
+            if let data = UserDefaults.standard.data(forKey: lastGeminiPanelSizeKey),
+               let size = try? JSONDecoder().decode(PanelSize.self, from: data) {
+                return size
+            }
+            return nil
         }
         nonmutating set {
             if let value = newValue, let data = try? JSONEncoder().encode(value) {
-                UserDefaults.standard.set(data, forKey: lastDoomPanelSizeKey)
+                UserDefaults.standard.set(data, forKey: lastSharedPanelSizeKey)
             } else {
-                UserDefaults.standard.removeObject(forKey: lastDoomPanelSizeKey)
+                UserDefaults.standard.removeObject(forKey: lastSharedPanelSizeKey)
             }
         }
     }
 
+    var lastDoomPanelSize: PanelSize? {
+        get { lastPanelSize }
+        nonmutating set { lastPanelSize = newValue }
+    }
+
     var lastGeminiPanelSize: PanelSize? {
-        get {
-            guard let data = UserDefaults.standard.data(forKey: lastGeminiPanelSizeKey),
-                  let size = try? JSONDecoder().decode(PanelSize.self, from: data) else {
-                return nil
-            }
-            return size
-        }
-        nonmutating set {
-            if let value = newValue, let data = try? JSONEncoder().encode(value) {
-                UserDefaults.standard.set(data, forKey: lastGeminiPanelSizeKey)
-            } else {
-                UserDefaults.standard.removeObject(forKey: lastGeminiPanelSizeKey)
-            }
-        }
+        get { lastPanelSize }
+        nonmutating set { lastPanelSize = newValue }
     }
 
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration {
@@ -353,15 +355,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let origin = prefs.lastPanelOrigin {
                 controller.userOrigin = CGPoint(x: origin.x, y: origin.y)
             }
-            if let doomSize = prefs.lastDoomPanelSize {
-                controller.lastDoomSize = CGSize(width: doomSize.width, height: doomSize.height)
-            }
-            if let geminiSize = prefs.lastGeminiPanelSize {
-                controller.lastGeminiSize = CGSize(width: geminiSize.width, height: geminiSize.height)
+            if let size = prefs.lastPanelSize {
+                controller.lastPanelSize = CGSize(width: size.width, height: size.height)
             }
         }
         controller.onModeChangedHandler = { [prefs] newMode in
             prefs.activePanelMode = newMode
+        }
+        controller.onSharedLayoutChangedHandler = { [prefs] origin, size in
+            if let origin = origin {
+                prefs.lastPanelOrigin = PanelPoint(x: Double(origin.x), y: Double(origin.y))
+            } else {
+                prefs.lastPanelOrigin = nil
+            }
+            if let size = size {
+                prefs.lastPanelSize = PanelSize(width: Double(size.width), height: Double(size.height))
+            } else {
+                prefs.lastPanelSize = nil
+            }
         }
         controller.onLayoutChangedHandler = { [prefs] origin, doomSize, geminiSize in
             if let origin = origin {
@@ -369,15 +380,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 prefs.lastPanelOrigin = nil
             }
-            if let doomSize = doomSize {
-                prefs.lastDoomPanelSize = PanelSize(width: Double(doomSize.width), height: Double(doomSize.height))
+            let effectiveSize = doomSize ?? geminiSize
+            if let size = effectiveSize {
+                prefs.lastPanelSize = PanelSize(width: Double(size.width), height: Double(size.height))
             } else {
-                prefs.lastDoomPanelSize = nil
-            }
-            if let geminiSize = geminiSize {
-                prefs.lastGeminiPanelSize = PanelSize(width: Double(geminiSize.width), height: Double(geminiSize.height))
-            } else {
-                prefs.lastGeminiPanelSize = nil
+                prefs.lastPanelSize = nil
             }
         }
         controller.onOpenInSafariHandler = {

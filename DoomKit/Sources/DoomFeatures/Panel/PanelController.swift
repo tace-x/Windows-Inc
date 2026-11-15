@@ -12,8 +12,15 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public private(set) var visibility: LocalOverlayVisibility = .hiddenByUser
     public var userOrigin: CGPoint?
 
-    public var lastDoomSize: CGSize?
-    public var lastGeminiSize: CGSize?
+    public var lastPanelSize: CGSize?
+    public var lastDoomSize: CGSize? {
+        get { lastPanelSize }
+        set { lastPanelSize = newValue }
+    }
+    public var lastGeminiSize: CGSize? {
+        get { lastPanelSize }
+        set { lastPanelSize = newValue }
+    }
     public var shouldRestoreLayout: Bool = true
     public var currentTheme: AppTheme = .dark
 
@@ -32,6 +39,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public var onOpenInSafariHandler: (() -> Void)?
     public var onModeChangedHandler: ((PanelMode) -> Void)?
     public var onThemeChangedHandler: ((AppTheme) -> Void)?
+    public var onSharedLayoutChangedHandler: ((CGPoint?, CGSize?) -> Void)?
     public var onLayoutChangedHandler: ((CGPoint?, CGSize?, CGSize?) -> Void)?
 
     public private(set) var isPrivacyModeEnabled: Bool = false
@@ -62,25 +70,20 @@ public final class PanelController: NSObject, NSWindowDelegate {
         }
 
         if let p = panel {
-            let minSize = PanelGeometry.minSize(for: mode)
+            let minSize = PanelGeometry.sharedMinSize
             p.minSize = minSize
 
-            let targetSize: CGSize
-            if mode == .gemini {
-                targetSize = (shouldRestoreLayout ? lastGeminiSize : nil) ?? PanelGeometry.defaultSize(for: .gemini)
-            } else {
-                targetSize = (shouldRestoreLayout ? lastDoomSize : nil) ?? PanelGeometry.defaultSize(for: .doom)
-            }
-
-            let candidateOrigin = userOrigin ?? p.frame.origin
-            let candidateRect = CGRect(origin: candidateOrigin, size: targetSize)
+            // Preserve the exact same window frame across modes.
+            // Only clamp if display configuration changed and window is off-screen.
             let clampedRect = PanelGeometry.validateAndClampFrame(
-                candidate: candidateRect,
+                candidate: p.frame,
                 allScreens: NSScreen.screens.map(\.visibleFrame),
                 defaultScreen: currentScreenVisibleFrame(),
                 minSize: minSize
             )
-            p.setFrame(clampedRect, display: true, animate: false)
+            if clampedRect != p.frame {
+                p.setFrame(clampedRect, display: true, animate: false)
+            }
         }
 
         updateHostingView()
@@ -98,14 +101,13 @@ public final class PanelController: NSObject, NSWindowDelegate {
 
     public func resetLayout() {
         self.userOrigin = nil
-        self.lastDoomSize = nil
-        self.lastGeminiSize = nil
+        self.lastPanelSize = nil
         if let p = panel {
             p.wasMovedByUser = false
             let screenFrame = currentScreenVisibleFrame()
-            let minSize = PanelGeometry.minSize(for: activeMode)
+            let minSize = PanelGeometry.sharedMinSize
             p.minSize = minSize
-            let defaultSize = PanelGeometry.defaultSize(for: activeMode)
+            let defaultSize = PanelGeometry.sharedDefaultSize
             let defaultFrame = CGRect(
                 x: screenFrame.maxX - defaultSize.width - PanelGeometry.screenMargin,
                 y: screenFrame.maxY - defaultSize.height - PanelGeometry.screenMargin,
@@ -114,7 +116,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
             )
             p.setFrame(defaultFrame, display: true, animate: false)
         }
-        onLayoutChangedHandler?(nil, nil, nil)
+        notifyLayoutChanged()
     }
 
     public func setPrivacyMode(_ enabled: Bool) {
@@ -201,13 +203,8 @@ public final class PanelController: NSObject, NSWindowDelegate {
             return existing
         }
 
-        let minSize = PanelGeometry.minSize(for: activeMode)
-        let targetSize: CGSize
-        if activeMode == .gemini {
-            targetSize = (shouldRestoreLayout ? lastGeminiSize : nil) ?? PanelGeometry.defaultSize(for: .gemini)
-        } else {
-            targetSize = (shouldRestoreLayout ? lastDoomSize : nil) ?? PanelGeometry.defaultSize(for: .doom)
-        }
+        let minSize = PanelGeometry.sharedMinSize
+        let targetSize: CGSize = (shouldRestoreLayout ? lastPanelSize : nil) ?? PanelGeometry.sharedDefaultSize
 
         let screenFrame = currentScreenVisibleFrame()
         let candidateOrigin = (shouldRestoreLayout ? userOrigin : nil) ?? CGPoint(
@@ -239,6 +236,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
         let rootView = makePanelView()
         let hosting = NSHostingView(rootView: rootView)
         hosting.autoresizingMask = [.width, .height]
+        hosting.sizingOptions = []
         newPanel.contentView = hosting
         self.hostingView = hosting
 
@@ -320,31 +318,24 @@ public final class PanelController: NSObject, NSWindowDelegate {
         let p = ensurePanelCreated()
         applyExclusionConfiguration()
 
-        let minSize = PanelGeometry.minSize(for: activeMode)
+        let minSize = PanelGeometry.sharedMinSize
         p.minSize = minSize
 
-        let targetSize: CGSize
         if activeMode == .gemini {
             _ = geminiWebController.ensureWebViewCreated()
-            targetSize = (shouldRestoreLayout ? lastGeminiSize : nil) ?? PanelGeometry.defaultSize(for: .gemini)
-        } else {
-            targetSize = (shouldRestoreLayout ? lastDoomSize : nil) ?? PanelGeometry.defaultSize(for: .doom)
         }
 
         let screenFrame = currentScreenVisibleFrame()
-        let candidateOrigin = (shouldRestoreLayout ? userOrigin : nil) ?? CGPoint(
-            x: screenFrame.maxX - targetSize.width - PanelGeometry.screenMargin,
-            y: screenFrame.maxY - targetSize.height - PanelGeometry.screenMargin
-        )
-        let candidateFrame = CGRect(origin: candidateOrigin, size: targetSize)
-        let targetFrame = PanelGeometry.validateAndClampFrame(
-            candidate: candidateFrame,
+        let clampedRect = PanelGeometry.validateAndClampFrame(
+            candidate: p.frame,
             allScreens: NSScreen.screens.map(\.visibleFrame),
             defaultScreen: screenFrame,
             minSize: minSize
         )
+        if clampedRect != p.frame {
+            p.setFrame(clampedRect, display: true, animate: false)
+        }
 
-        p.setFrame(targetFrame, display: true)
         p.orderFrontRegardless()
         self.isVisible = true
         self.visibility = .visibleInteractive
@@ -352,9 +343,9 @@ public final class PanelController: NSObject, NSWindowDelegate {
 
     public func hide() {
         guard let p = panel, isVisible else { return }
-        if p.wasMovedByUser {
-            self.userOrigin = p.frame.origin
-        }
+        self.userOrigin = p.frame.origin
+        self.lastPanelSize = p.frame.size
+        notifyLayoutChanged()
         p.orderOut(nil)
         self.isVisible = false
         self.visibility = (isPrivacyModeEnabled && hideLocallyFallbackEnabled) ? .hiddenByLocalFallback : .hiddenByUser
@@ -411,12 +402,12 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public func windowDidMove(_ notification: Notification) {
         guard let p = panel, p.wasMovedByUser else { return }
         self.userOrigin = p.frame.origin
-        onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
+        notifyLayoutChanged()
     }
 
     public func windowDidEndLiveResize(_ notification: Notification) {
         guard let p = panel else { return }
-        let minSize = PanelGeometry.minSize(for: activeMode)
+        let minSize = PanelGeometry.sharedMinSize
         let clamped = PanelGeometry.validateAndClampFrame(
             candidate: p.frame,
             allScreens: NSScreen.screens.map(\.visibleFrame),
@@ -427,23 +418,20 @@ public final class PanelController: NSObject, NSWindowDelegate {
             p.setFrame(clamped, display: true, animate: false)
         }
         self.userOrigin = clamped.origin
-        if activeMode == .doom {
-            self.lastDoomSize = clamped.size
-        } else {
-            self.lastGeminiSize = clamped.size
-        }
-        onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
+        self.lastPanelSize = clamped.size
+        notifyLayoutChanged()
     }
 
     public func windowDidResize(_ notification: Notification) {
         guard let p = panel else { return }
         self.userOrigin = p.frame.origin
-        if activeMode == .doom {
-            self.lastDoomSize = p.frame.size
-        } else {
-            self.lastGeminiSize = p.frame.size
-        }
-        onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
+        self.lastPanelSize = p.frame.size
+        notifyLayoutChanged()
+    }
+
+    private func notifyLayoutChanged() {
+        onSharedLayoutChangedHandler?(userOrigin, lastPanelSize)
+        onLayoutChangedHandler?(userOrigin, lastPanelSize, lastPanelSize)
     }
 
     // MARK: - Screen Changes
@@ -462,7 +450,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
 
     private func handleScreenParametersChanged() {
         guard let p = panel, isVisible else { return }
-        let minSize = PanelGeometry.minSize(for: activeMode)
+        let minSize = PanelGeometry.sharedMinSize
         let clamped = PanelGeometry.validateAndClampFrame(
             candidate: p.frame,
             allScreens: NSScreen.screens.map(\.visibleFrame),
@@ -472,6 +460,8 @@ public final class PanelController: NSObject, NSWindowDelegate {
         if clamped != p.frame {
             p.setFrame(clamped, display: true, animate: false)
             self.userOrigin = clamped.origin
+            self.lastPanelSize = clamped.size
+            notifyLayoutChanged()
         }
     }
 }

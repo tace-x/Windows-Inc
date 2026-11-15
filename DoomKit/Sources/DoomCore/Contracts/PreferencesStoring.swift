@@ -14,6 +14,7 @@ public protocol PreferencesStoring: Sendable {
     var appTheme: AppTheme { get nonmutating set }
     var restorePanelLayout: Bool { get nonmutating set }
     var lastPanelOrigin: PanelPoint? { get nonmutating set }
+    var lastPanelSize: PanelSize? { get nonmutating set }
     var lastDoomPanelSize: PanelSize? { get nonmutating set }
     var lastGeminiPanelSize: PanelSize? { get nonmutating set }
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration
@@ -67,6 +68,11 @@ extension PreferencesStoring {
     }
 
     public var lastPanelOrigin: PanelPoint? {
+        get { nil }
+        nonmutating set {}
+    }
+
+    public var lastPanelSize: PanelSize? {
         get { nil }
         nonmutating set {}
     }

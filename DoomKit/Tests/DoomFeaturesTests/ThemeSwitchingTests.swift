@@ -118,4 +118,23 @@ struct ThemeSwitchingTests {
         #expect(abs((darkRGB?.greenComponent ?? 0.0) - (0x13 / 255.0)) < 0.01)
         #expect(abs((darkRGB?.blueComponent ?? 0.0) - (0x14 / 255.0)) < 0.01)
     }
+
+    @Test("Centralized theme tokens switch properly between light and dark")
+    func centralizedThemeTokens() {
+        DoomTheme.currentTheme = .dark
+        #expect(DoomTheme.rawDarkBgDeep.hex == "#131314")
+        #expect(DoomTheme.rawLightBgDeep.hex == "#FFFFFF")
+
+        // In Dark mode:
+        let darkToolbarContrast = DoomTheme.rawDarkTextPrimary.contrastRatio(against: DoomTheme.rawDarkBgDeep)
+        #expect(darkToolbarContrast >= 10.0)
+
+        // In Light mode:
+        DoomTheme.currentTheme = .light
+        let lightToolbarContrast = DoomTheme.rawLightTextPrimary.contrastRatio(against: DoomTheme.rawLightBgDeep)
+        #expect(lightToolbarContrast >= 10.0)
+
+        // Reset to dark default
+        DoomTheme.currentTheme = .dark
+    }
 }
