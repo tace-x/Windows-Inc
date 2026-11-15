@@ -641,6 +641,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         writeLine("=== END DIAGNOSTICS ===")
     }
 
+    @ObservationIgnored private var isMasterCopyInFlight = false
     @ObservationIgnored private var lastMasterCopyInstant: ContinuousClock.Instant = .now - .seconds(10)
     private let masterCopyDebounceDuration: Duration = .milliseconds(300)
 
@@ -667,37 +668,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         lastMasterCopyInstant = now
 
+        guard !isMasterCopyInFlight else {
+            lifecycleLogger.notice("Ignoring master copy activation while previous execution is in flight")
+            return
+        }
+        isMasterCopyInFlight = true
+
         Task { @MainActor in
+            defer { self.isMasterCopyInFlight = false }
             let result = await self.masterCopyEngine.execute(
                 copyFallbackEnabled: self.preferences.copyFallbackEnabled
             )
             self.lifecycleLogger.notice("Master copy completed with state: \(result.statusDescription, privacy: .public)")
 
-            switch result {
-            case .copied(let characterCount):
-                self.showMasterCopyToast(characterCount: characterCount)
-                self.postAccessibilityNotification(result.statusDescription)
-            case .permissionDenied:
-                self.postAccessibilityNotification(result.statusDescription)
-            case .noSelection, .selectionTooLarge, .failed, .idle, .acquiring:
-                self.postAccessibilityNotification(result.statusDescription)
-            }
+            self.showMasterCopyToast(state: result)
+            self.postAccessibilityNotification(result.statusDescription)
         }
     }
 
     @ObservationIgnored private var toastWindow: MasterCopyToastWindow?
     @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
 
-    private func showMasterCopyToast(characterCount: Int) {
+    private func showMasterCopyToast(state: MasterCopyState) {
+        switch state {
+        case .idle, .acquiringSelection, .copying:
+            return
+        default:
+            break
+        }
+
         toastDismissTask?.cancel()
 
         let currentScreen = NSScreen.main ?? NSScreen.screens.first
         guard let screen = currentScreen else { return }
 
-        let toastView = MasterCopyToastView(characterCount: characterCount, theme: preferences.appTheme)
-        let hostingView = NSHostingView(rootView: toastView)
-
-        let size = hostingView.fittingSize
+        let toastView = MasterCopyToastView(state: state, theme: preferences.appTheme)
+        let size = toastView.frame.size
         let screenFrame = screen.visibleFrame
         let x = screenFrame.midX - (size.width / 2.0)
         let y = screenFrame.maxY - size.height - 24.0
@@ -707,8 +713,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let window: MasterCopyToastWindow
         if let existing = toastWindow {
             window = existing
+            window.contentView = toastView
             window.setFrame(rect, display: true)
-            window.contentView = hostingView
         } else {
             window = MasterCopyToastWindow(
                 contentRect: rect,
@@ -719,18 +725,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.level = .floating
             window.backgroundColor = .clear
             window.isOpaque = false
-            window.hasShadow = false
+            window.hasShadow = true
             window.ignoresMouseEvents = true
-            window.collectionBehavior = [.canJoinAllSpaces, .transient]
-            window.contentView = hostingView
+            window.collectionBehavior = [.canJoinAllSpaces, .transient, .fullScreenAuxiliary]
+            window.isReleasedWhenClosed = false
+            window.contentView = toastView
             self.toastWindow = window
         }
 
         window.alphaValue = 1.0
         window.orderFrontRegardless()
 
+        let dismissDuration: Duration = state.isSuccess ? .milliseconds(1800) : .milliseconds(2200)
+
         toastDismissTask = Task { @MainActor [weak self, weak window] in
-            try? await Task.sleep(for: .milliseconds(1800))
+            try? await Task.sleep(for: dismissDuration)
             guard !Task.isCancelled, let win = window else { return }
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.25
@@ -871,40 +880,127 @@ final class MasterCopyToastWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
-struct MasterCopyToastView: View {
-    let characterCount: Int
-    let theme: AppTheme
+@MainActor
+final class MasterCopyToastView: NSView {
+    private let iconView = NSImageView()
+    private let label = NSTextField(labelWithString: "")
 
-    var formattedCount: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        return formatter.string(from: NSNumber(value: characterCount)) ?? "\(characterCount)"
+    init(state: MasterCopyState, theme: AppTheme) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = true
+        wantsLayer = true
+
+        let isDark = (theme == .dark)
+
+        layer?.cornerRadius = 18
+        layer?.masksToBounds = true
+
+        let bgHex = isDark ? DoomTheme.rawDarkBgHigh : DoomTheme.rawLightBgHigh
+        let bgNSColor = NSColor(red: bgHex.r, green: bgHex.g, blue: bgHex.b, alpha: 0.95)
+        layer?.backgroundColor = bgNSColor.cgColor
+
+        let borderHex = isDark ? DoomTheme.rawDarkSteel : DoomTheme.rawLightSteel
+        let borderNSColor = NSColor(red: borderHex.r, green: borderHex.g, blue: borderHex.b, alpha: 0.4)
+        layer?.borderColor = borderNSColor.cgColor
+        layer?.borderWidth = 1.0
+
+        let symbolName: String
+        let tintNSColor: NSColor
+        let text: String
+
+        switch state {
+        case .success(let count):
+            symbolName = "checkmark.circle.fill"
+            let accentHex = isDark ? DoomTheme.rawDarkAccentText : DoomTheme.rawLightAccentText
+            tintNSColor = NSColor(red: accentHex.r, green: accentHex.g, blue: accentHex.b, alpha: 1.0)
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            let formatted = formatter.string(from: NSNumber(value: count)) ?? "\(count)"
+            text = "Copied successfully · \(formatted) characters"
+
+        case .noSelection:
+            symbolName = "doc.on.clipboard"
+            let secHex = isDark ? DoomTheme.rawDarkTextSecondary : DoomTheme.rawLightTextSecondary
+            tintNSColor = NSColor(red: secHex.r, green: secHex.g, blue: secHex.b, alpha: 1.0)
+            text = "No text selected"
+
+        case .permissionDenied:
+            symbolName = "lock.fill"
+            let warnHex = isDark ? DoomTheme.rawDarkWarning : DoomTheme.rawLightWarning
+            tintNSColor = NSColor(red: warnHex.r, green: warnHex.g, blue: warnHex.b, alpha: 1.0)
+            text = "Accessibility permission needed"
+
+        case .selectionTooLarge(let count, let limit):
+            symbolName = "exclamationmark.triangle.fill"
+            let errHex = isDark ? DoomTheme.rawDarkError : DoomTheme.rawLightError
+            tintNSColor = NSColor(red: errHex.r, green: errHex.g, blue: errHex.b, alpha: 1.0)
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            let formattedCount = formatter.string(from: NSNumber(value: count)) ?? "\(count)"
+            let formattedLimit = formatter.string(from: NSNumber(value: limit)) ?? "\(limit)"
+            text = "Selection too large (\(formattedCount) chars; limit \(formattedLimit))"
+
+        case .unsupportedSelection(let reason):
+            symbolName = "info.circle.fill"
+            let secHex = isDark ? DoomTheme.rawDarkTextSecondary : DoomTheme.rawLightTextSecondary
+            tintNSColor = NSColor(red: secHex.r, green: secHex.g, blue: secHex.b, alpha: 1.0)
+            text = "Selection not supported: \(reason)"
+
+        case .clipboardFailure(let reason):
+            symbolName = "xmark.circle.fill"
+            let errHex = isDark ? DoomTheme.rawDarkError : DoomTheme.rawLightError
+            tintNSColor = NSColor(red: errHex.r, green: errHex.g, blue: errHex.b, alpha: 1.0)
+            text = "Clipboard copy failed: \(reason)"
+
+        case .idle, .acquiringSelection, .copying:
+            symbolName = "doc.on.clipboard"
+            let secHex = isDark ? DoomTheme.rawDarkTextSecondary : DoomTheme.rawLightTextSecondary
+            tintNSColor = NSColor(red: secHex.r, green: secHex.g, blue: secHex.b, alpha: 1.0)
+            text = state.statusDescription
+        }
+
+        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        if let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig) {
+            iconView.image = image
+            iconView.contentTintColor = tintNSColor
+        }
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.translatesAutoresizingMaskIntoConstraints = true
+
+        let primaryHex = isDark ? DoomTheme.rawDarkTextPrimary : DoomTheme.rawLightTextPrimary
+        label.isEditable = false
+        label.isSelectable = false
+        label.isBezeled = false
+        label.drawsBackground = false
+        label.stringValue = text
+        label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        label.textColor = NSColor(red: primaryHex.r, green: primaryHex.g, blue: primaryHex.b, alpha: 1.0)
+        label.sizeToFit()
+        label.translatesAutoresizingMaskIntoConstraints = true
+
+        addSubview(iconView)
+        addSubview(label)
+
+        let padX: CGFloat = 14.0
+        let padY: CGFloat = 8.0
+        let iconSize: CGFloat = 16.0
+        let spacing: CGFloat = 8.0
+
+        let labelSize = label.frame.size
+        let totalHeight = max(iconSize, labelSize.height) + (padY * 2.0)
+        let totalWidth = padX + iconSize + spacing + labelSize.width + padX
+
+        frame = NSRect(x: 0, y: 0, width: totalWidth, height: totalHeight)
+
+        let iconY = (totalHeight - iconSize) / 2.0
+        iconView.frame = NSRect(x: padX, y: iconY, width: iconSize, height: iconSize)
+
+        let labelY = (totalHeight - labelSize.height) / 2.0
+        label.frame = NSRect(x: padX + iconSize + spacing, y: labelY, width: labelSize.width, height: labelSize.height)
     }
 
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(theme == .dark ? DoomTheme.rawDarkAccentText.color : DoomTheme.rawLightAccentText.color)
-
-            Text("Copied successfully · \(formattedCount) characters")
-                .font(.system(size: 12, weight: .medium, design: .default))
-                .foregroundStyle(theme == .dark ? DoomTheme.rawDarkTextPrimary.color : DoomTheme.rawLightTextPrimary.color)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(theme == .dark ? DoomTheme.rawDarkBgHigh.color.opacity(0.95) : DoomTheme.rawLightBgHigh.color.opacity(0.95))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(
-                    (theme == .dark ? DoomTheme.rawDarkSteel.color : DoomTheme.rawLightSteel.color).opacity(0.4),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 3)
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
     }
 }
 

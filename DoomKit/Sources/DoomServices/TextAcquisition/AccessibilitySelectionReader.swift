@@ -174,7 +174,7 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
             if parentStatus == .cannotComplete {
                 throw TextAcquisitionError.timedOut
             }
-            guard parentStatus == .success, let parent = parentVal else { break }
+            guard parentStatus == .success, let parent = parentVal, CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
             let parentEl = (parent as! AXUIElement)
 
             let (roleStatus, roleVal) = provider.copyAttribute(element: parentEl, attribute: kAXRoleAttribute as CFString)
@@ -228,8 +228,9 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
                 if title == nil || title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
                     // Check if parent has role description "editor"
                     let (parentStatus, parentVal) = provider.copyAttribute(element: focused, attribute: kAXParentAttribute as CFString)
-                    if parentStatus == .success, let parent = parentVal {
-                        let (pDescStatus, pDescVal) = provider.copyAttribute(element: parent as! AXUIElement, attribute: "AXRoleDescription" as CFString)
+                    if parentStatus == .success, let parent = parentVal, CFGetTypeID(parent) == AXUIElementGetTypeID() {
+                        let parentEl = (parent as! AXUIElement)
+                        let (pDescStatus, pDescVal) = provider.copyAttribute(element: parentEl, attribute: "AXRoleDescription" as CFString)
                         if pDescStatus == .success, let prd = pDescVal as? String, prd.lowercased().contains("editor") {
                             return true
                         }
@@ -246,7 +247,7 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
         if status == .cannotComplete {
             throw TextAcquisitionError.timedOut
         }
-        if status == .success, let val = value {
+        if status == .success, let val = value, CFGetTypeID(val) == AXUIElementGetTypeID() {
             return (val as! AXUIElement)
         }
         return nil

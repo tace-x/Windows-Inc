@@ -190,4 +190,70 @@ struct MasterCopyEngineTests {
         let state = await engine.execute()
         #expect(state == .failed(reason: "Clipboard write failed"))
     }
+
+    @Test("MasterCopyEngine handles unsupported selection and editor unavailable")
+    func unsupportedAndEditorSelection() async {
+        let acquirer = MockAcquirer(result: .failure(.editorSelectionUnavailable))
+        let perms = FakePerms(granted: true)
+        let clipboard = MockClipboard()
+
+        let engine = MasterCopyEngine(
+            textAcquirer: acquirer,
+            permissions: perms,
+            copyToClipboard: { text in
+                clipboard.copy(text)
+            }
+        )
+
+        let state = await engine.execute()
+        #expect(state == .unsupportedSelection(reason: "Editor selection unavailable"))
+        #expect(clipboard.wasCalled == false)
+    }
+
+    @Test("MasterCopyEngine records full state transitions via onStateChanged")
+    func stateTransitions() async {
+        let selected = SelectedText(
+            value: "Code snippet",
+            characterCount: 12,
+            source: SourceApplication(localizedName: "Terminal", bundleIdentifier: "com.apple.Terminal"),
+            method: .accessibility
+        )
+        let acquirer = MockAcquirer(result: .success(selected))
+        let perms = FakePerms(granted: true)
+        let clipboard = MockClipboard()
+
+        let engine = MasterCopyEngine(
+            textAcquirer: acquirer,
+            permissions: perms,
+            copyToClipboard: { text in
+                clipboard.copy(text)
+            }
+        )
+
+        var observedStates: [MasterCopyState] = []
+        engine.onStateChanged = { newState in
+            observedStates.append(newState)
+        }
+
+        let finalState = await engine.execute()
+        #expect(finalState == .success(characterCount: 12))
+        #expect(observedStates == [
+            .acquiringSelection,
+            .copying,
+            .success(characterCount: 12)
+        ])
+    }
+
+    @Test("MasterCopyState provides correct status descriptions across all states")
+    func statusDescriptions() {
+        #expect(MasterCopyState.idle.statusDescription == "Ready")
+        #expect(MasterCopyState.acquiringSelection.statusDescription == "Reading selection…")
+        #expect(MasterCopyState.copying.statusDescription == "Copying to clipboard…")
+        #expect(MasterCopyState.success(characterCount: 42).statusDescription == "Copied successfully · 42 characters")
+        #expect(MasterCopyState.noSelection.statusDescription == "No text selected")
+        #expect(MasterCopyState.permissionDenied.statusDescription == "Accessibility permission needed")
+        #expect(MasterCopyState.selectionTooLarge(characterCount: 50000, limit: 20000).statusDescription.contains("Selection too large"))
+        #expect(MasterCopyState.unsupportedSelection(reason: "No window").statusDescription == "Selection not supported: No window")
+        #expect(MasterCopyState.clipboardFailure(reason: "Timeout").statusDescription == "Clipboard copy failed: Timeout")
+    }
 }
