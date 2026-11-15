@@ -25,6 +25,8 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public var currentTheme: AppTheme = .dark
 
     public var state: PanelContentState = .empty
+    public private(set) var statusNotice: PanelStatusNotice?
+    @ObservationIgnored private var noticeDismissTask: Task<Void, Never>?
 
     public var activeMode: PanelMode = .doom
     public let geminiWebController: GeminiWebController
@@ -100,6 +102,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
     }
 
     public func resetLayout() {
+        dismissStatusNotice()
         self.userOrigin = nil
         self.lastPanelSize = nil
         if let p = panel {
@@ -117,6 +120,31 @@ public final class PanelController: NSObject, NSWindowDelegate {
             p.setFrame(defaultFrame, display: true, animate: false)
         }
         notifyLayoutChanged()
+    }
+
+    public func showStatusNotice(_ notice: PanelStatusNotice, autoDismissAfter: Duration? = .seconds(4)) {
+        noticeDismissTask?.cancel()
+        self.statusNotice = notice
+        updateHostingView()
+        if !isVisible {
+            show()
+        }
+        if let duration = autoDismissAfter {
+            noticeDismissTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: duration)
+                guard !Task.isCancelled else { return }
+                self?.dismissStatusNotice()
+            }
+        }
+    }
+
+    public func dismissStatusNotice() {
+        noticeDismissTask?.cancel()
+        noticeDismissTask = nil
+        if self.statusNotice != nil {
+            self.statusNotice = nil
+            updateHostingView()
+        }
     }
 
     public func setPrivacyMode(_ enabled: Bool) {
@@ -260,8 +288,15 @@ public final class PanelController: NSObject, NSWindowDelegate {
                 self?.onOpenInSafariHandler?()
             },
             privacyStatusLine: (isPrivacyModeEnabled && !hideLocallyFallbackEnabled) ? "Exclusion requested; not confirmed for your sharing method. It may appear on your shared screen." : nil,
+            statusNotice: self.statusNotice,
             onChooseFallback: { [weak self] in
                 self?.setHideLocallyFallback(true)
+            },
+            onDismissNotice: { [weak self] in
+                self?.dismissStatusNotice()
+            },
+            onNoticeAction: { [weak self] in
+                self?.onOpenSettingsHandler?()
             },
             onClose: { [weak self] in self?.handleClose() },
             onCancel: { [weak self] in self?.handleCancel() },
@@ -342,6 +377,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
     }
 
     public func hide() {
+        dismissStatusNotice()
         guard let p = panel, isVisible else { return }
         self.userOrigin = p.frame.origin
         self.lastPanelSize = p.frame.size

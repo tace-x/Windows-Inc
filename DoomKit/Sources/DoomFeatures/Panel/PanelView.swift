@@ -52,7 +52,10 @@ public struct PanelView: View {
     public let onThemeChanged: ((AppTheme) -> Void)?
     public let onOpenInSafari: (() -> Void)?
     public let privacyStatusLine: String?
+    public let statusNotice: PanelStatusNotice?
     public let onChooseFallback: (() -> Void)?
+    public let onDismissNotice: () -> Void
+    public let onNoticeAction: (() -> Void)?
     public let onClose: () -> Void
     public let onCancel: () -> Void
     public let onCopy: () -> Void
@@ -72,7 +75,10 @@ public struct PanelView: View {
         onThemeChanged: ((AppTheme) -> Void)? = nil,
         onOpenInSafari: (() -> Void)? = nil,
         privacyStatusLine: String? = nil,
+        statusNotice: PanelStatusNotice? = nil,
         onChooseFallback: (() -> Void)? = nil,
+        onDismissNotice: @escaping () -> Void = {},
+        onNoticeAction: (() -> Void)? = nil,
         onClose: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
         onCopy: @escaping () -> Void = {},
@@ -88,7 +94,10 @@ public struct PanelView: View {
         self.onThemeChanged = onThemeChanged
         self.onOpenInSafari = onOpenInSafari
         self.privacyStatusLine = privacyStatusLine
+        self.statusNotice = statusNotice
         self.onChooseFallback = onChooseFallback
+        self.onDismissNotice = onDismissNotice
+        self.onNoticeAction = onNoticeAction
         self.onClose = onClose
         self.onCancel = onCancel
         self.onCopy = onCopy
@@ -113,6 +122,10 @@ public struct PanelView: View {
                 Rectangle()
                     .fill(DoomTheme.separator)
                     .frame(height: 1)
+
+                if let statusNotice = statusNotice {
+                    inlineStatusNoticeView(statusNotice)
+                }
 
                 #if canImport(WebKit) && canImport(AppKit)
                 if activeMode == .gemini, let controller = geminiWebController {
@@ -205,6 +218,57 @@ public struct PanelView: View {
                     .padding(.horizontal, DoomTheme.Spacing.m)
                     .padding(.vertical, DoomTheme.Spacing.s)
             }
+        }
+    }
+
+    private func inlineStatusNoticeView(_ notice: PanelStatusNotice) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: DoomTheme.Spacing.xs) {
+                Image(systemName: notice.style.iconName)
+                    .foregroundStyle(noticeStyleColor(notice.style))
+                    .font(.caption)
+
+                Text(notice.message)
+                    .font(.caption)
+                    .foregroundStyle(DoomTheme.textPrimary)
+                    .lineLimit(2)
+
+                Spacer()
+
+                if let actionTitle = notice.actionTitle, let onNoticeAction = onNoticeAction {
+                    Button(actionTitle) {
+                        onNoticeAction()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+
+                Button(action: onDismissNotice) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(DoomTheme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Dismiss")
+            }
+            .padding(.horizontal, DoomTheme.Spacing.m)
+            .padding(.vertical, 6)
+            .background(DoomTheme.surface.opacity(0.95))
+
+            Rectangle()
+                .fill(DoomTheme.separator)
+                .frame(height: 1)
+        }
+    }
+
+    private func noticeStyleColor(_ style: PanelStatusNotice.Style) -> Color {
+        switch style {
+        case .error:
+            return DoomTheme.error
+        case .warning:
+            return DoomTheme.warning
+        case .info:
+            return DoomTheme.accentText
         }
     }
 
