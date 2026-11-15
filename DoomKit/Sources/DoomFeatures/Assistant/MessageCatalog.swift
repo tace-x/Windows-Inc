@@ -363,6 +363,15 @@ public enum MessageCatalog {
                 isRetryable: true,
                 isWarning: false
             )
+        case .allProvidersFailed(let summary):
+            return MessagePresentation(
+                id: "E-FAIL-01",
+                title: "All AI Providers Failed",
+                message: summary.isEmpty ? "All configured AI providers were attempted and failed. Check your network or provider settings." : summary,
+                actions: [.openSettings, .retry],
+                isRetryable: true,
+                isWarning: false
+            )
         case .badRequest:
             return MessagePresentation(
                 id: "E-API-09",

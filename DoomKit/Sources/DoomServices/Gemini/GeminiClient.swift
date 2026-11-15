@@ -91,6 +91,10 @@ public final class GeminiClient: AIResponding, Sendable {
     }
 
     public func respond(to request: GenerationRequest, apiKey: APIKey) async throws(GenerationError) -> GenerationResult {
+        try await executeInteraction(request: request, apiKey: apiKey)
+    }
+
+    public func executeInteraction(request: GenerationRequest, apiKey: APIKey) async throws(GenerationError) -> GenerationResult {
         let t0 = Date()
         logger.notice("Gemini request started with model: \(request.model.rawValue, privacy: .public)")
 

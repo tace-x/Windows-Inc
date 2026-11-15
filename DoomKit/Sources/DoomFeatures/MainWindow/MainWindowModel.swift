@@ -2,6 +2,41 @@ import Foundation
 import SwiftUI
 import DoomCore
 
+public struct ProviderCardState: Identifiable, Sendable, Equatable {
+    public var id: ProviderID { config.providerID }
+    public var hasKey: Bool
+    public var config: ProviderConfiguration
+    public var availableModels: [ProviderModel]
+    public var isTestingConnection: Bool
+    public var connectionStatus: ProviderConnectionStatus
+    public var statusMessage: String?
+    public var apiKeyInput: String
+    public var isReplacingKey: Bool
+    public var isLoadingModels: Bool
+
+    public init(
+        config: ProviderConfiguration,
+        hasKey: Bool = false,
+        availableModels: [ProviderModel] = [],
+        isTestingConnection: Bool = false,
+        connectionStatus: ProviderConnectionStatus = .notConfigured,
+        statusMessage: String? = nil,
+        apiKeyInput: String = "",
+        isReplacingKey: Bool = false,
+        isLoadingModels: Bool = false
+    ) {
+        self.config = config
+        self.hasKey = hasKey
+        self.availableModels = availableModels
+        self.isTestingConnection = isTestingConnection
+        self.connectionStatus = connectionStatus
+        self.statusMessage = statusMessage
+        self.apiKeyInput = apiKeyInput
+        self.isReplacingKey = isReplacingKey
+        self.isLoadingModels = isLoadingModels
+    }
+}
+
 @MainActor
 @Observable
 public final class MainWindowModel {
@@ -25,6 +60,27 @@ public final class MainWindowModel {
         public let setHideLocallyFallbackAction: @MainActor (Bool) -> Void
         public let selfTestAction: @MainActor () async -> VerificationStatus
 
+        // Multi-provider additions
+        public let providerKeyStatusProvider: @Sendable (ProviderID) async -> Bool
+        public let saveProviderKeyAction: @Sendable (String, ProviderID) async -> Result<Void, CredentialStoreError>
+        public let deleteProviderKeyAction: @Sendable (ProviderID) async -> Bool
+        public let testProviderConnectionAction: @Sendable (ProviderID) async -> (status: ProviderConnectionStatus, message: String)
+        public let fetchModelsAction: @Sendable (ProviderID) async -> [ProviderModel]
+        public let saveProviderConfigAction: @Sendable (ProviderConfiguration) -> Void
+        public let getProviderConfigAction: @Sendable (ProviderID) -> ProviderConfiguration
+        public let setActiveProviderAction: @Sendable (ProviderID) -> Void
+        public let getActiveProviderAction: @Sendable () -> ProviderID
+        public let saveProviderPriorityAction: @Sendable ([ProviderID]) -> Void
+        public let getProviderPriorityAction: @Sendable () -> [ProviderID]
+        public let saveFailoverEnabledAction: @Sendable (Bool) -> Void
+        public let getFailoverEnabledAction: @Sendable () -> Bool
+
+        // Phase 3 additions: Observability & Diagnostics
+        public let fetchAnalyticsSummaryAction: @Sendable (AnalyticsTimeFilter) async -> AnalyticsSummary
+        public let fetchRoutingEventsAction: @Sendable () async -> [RoutingEvent]
+        public let clearAnalyticsAction: @Sendable () async -> Void
+        public let runDiagnosticsAction: @Sendable () async -> DiagnosticsReport
+
         public init(
             permissions: any PermissionChecking,
             preferences: any PreferencesStoring,
@@ -44,7 +100,24 @@ public final class MainWindowModel {
             isPrivacyModeEnabledProvider: @escaping @MainActor () -> Bool = { false },
             setPrivacyModeAction: @escaping @MainActor (Bool) -> Void = { _ in },
             setHideLocallyFallbackAction: @escaping @MainActor (Bool) -> Void = { _ in },
-            selfTestAction: @escaping @MainActor () async -> VerificationStatus = { .notVerified }
+            selfTestAction: @escaping @MainActor () async -> VerificationStatus = { .notVerified },
+            providerKeyStatusProvider: (@Sendable (ProviderID) async -> Bool)? = nil,
+            saveProviderKeyAction: (@Sendable (String, ProviderID) async -> Result<Void, CredentialStoreError>)? = nil,
+            deleteProviderKeyAction: (@Sendable (ProviderID) async -> Bool)? = nil,
+            testProviderConnectionAction: (@Sendable (ProviderID) async -> (status: ProviderConnectionStatus, message: String))? = nil,
+            fetchModelsAction: @escaping @Sendable (ProviderID) async -> [ProviderModel] = { _ in [] },
+            saveProviderConfigAction: @escaping @Sendable (ProviderConfiguration) -> Void = { _ in },
+            getProviderConfigAction: @escaping @Sendable (ProviderID) -> ProviderConfiguration = { ProviderConfiguration.defaultConfiguration(for: $0) },
+            setActiveProviderAction: @escaping @Sendable (ProviderID) -> Void = { _ in },
+            getActiveProviderAction: @escaping @Sendable () -> ProviderID = { .gemini },
+            saveProviderPriorityAction: (@Sendable ([ProviderID]) -> Void)? = nil,
+            getProviderPriorityAction: (@Sendable () -> [ProviderID])? = nil,
+            saveFailoverEnabledAction: (@Sendable (Bool) -> Void)? = nil,
+            getFailoverEnabledAction: (@Sendable () -> Bool)? = nil,
+            fetchAnalyticsSummaryAction: (@Sendable (AnalyticsTimeFilter) async -> AnalyticsSummary)? = nil,
+            fetchRoutingEventsAction: (@Sendable () async -> [RoutingEvent])? = nil,
+            clearAnalyticsAction: (@Sendable () async -> Void)? = nil,
+            runDiagnosticsAction: (@Sendable () async -> DiagnosticsReport)? = nil
         ) {
             self.permissions = permissions
             self.preferences = preferences
@@ -58,6 +131,67 @@ public final class MainWindowModel {
             self.setPrivacyModeAction = setPrivacyModeAction
             self.setHideLocallyFallbackAction = setHideLocallyFallbackAction
             self.selfTestAction = selfTestAction
+
+            self.providerKeyStatusProvider = providerKeyStatusProvider ?? { provider in
+                if provider == .gemini {
+                    return await hasAPIKeyProvider()
+                }
+                return false
+            }
+
+            self.saveProviderKeyAction = saveProviderKeyAction ?? { key, provider in
+                if provider == .gemini {
+                    return await saveAPIKeyAction(key)
+                }
+                return .success(())
+            }
+
+            self.deleteProviderKeyAction = deleteProviderKeyAction ?? { provider in
+                if provider == .gemini {
+                    return await deleteAPIKeyAction()
+                }
+                return true
+            }
+
+            self.testProviderConnectionAction = testProviderConnectionAction ?? { provider in
+                if provider == .gemini {
+                    let res = await testConnectionAction()
+                    return (res.success ? .connected : .networkUnavailable, res.message)
+                }
+                return (.notConfigured, "Not configured")
+            }
+
+            self.fetchModelsAction = fetchModelsAction
+            self.saveProviderConfigAction = saveProviderConfigAction
+            self.getProviderConfigAction = getProviderConfigAction
+            self.setActiveProviderAction = setActiveProviderAction
+            self.getActiveProviderAction = getActiveProviderAction
+            self.saveProviderPriorityAction = saveProviderPriorityAction ?? { preferences.providerPriority = $0 }
+            self.getProviderPriorityAction = getProviderPriorityAction ?? { preferences.providerPriority }
+            self.saveFailoverEnabledAction = saveFailoverEnabledAction ?? { preferences.isFailoverEnabled = $0 }
+            self.getFailoverEnabledAction = getFailoverEnabledAction ?? { preferences.isFailoverEnabled }
+
+            self.fetchAnalyticsSummaryAction = fetchAnalyticsSummaryAction ?? { filter in
+                AnalyticsSummary.compute(from: [], filter: filter)
+            }
+            self.fetchRoutingEventsAction = fetchRoutingEventsAction ?? { [] }
+            self.clearAnalyticsAction = clearAnalyticsAction ?? {}
+            self.runDiagnosticsAction = runDiagnosticsAction ?? {
+                DiagnosticsReport(
+                    appVersion: "1.0.0",
+                    appBuild: "1",
+                    bundleIdentifier: "local.doom.unbundled",
+                    operatingSystemVersion: "macOS",
+                    activeProvider: .gemini,
+                    providerPriority: ProviderID.defaultPriority,
+                    isFailoverEnabled: true,
+                    providerHealth: [:],
+                    totalRequestsTracked: 0,
+                    successfulRequests: 0,
+                    failedRequests: 0,
+                    failoverEventsCount: 0
+                )
+            }
         }
     }
 
@@ -91,9 +225,52 @@ public final class MainWindowModel {
     }
     public var isPrivacySheetPresented: Bool = false
     public var isRemoveKeyAlertPresented: Bool = false
+    public var providerToRemoveKey: ProviderID? = nil
     public private(set) var isSelfTesting: Bool = false
 
     public private(set) var shortcutStatus: ShortcutStatus
+
+    // Multi-provider state
+    public var activeProviderID: ProviderID = .gemini
+    public var providerStates: [ProviderID: ProviderCardState] = [:]
+    public var providerPriority: [ProviderID] = ProviderID.defaultPriority
+    public var isFailoverEnabled: Bool = true
+
+    // AI Control Center Section
+    public enum ControlCenterSection: String, CaseIterable, Identifiable, Sendable {
+        case overview = "Overview"
+        case providers = "Providers"
+        case modelLibrary = "Model Library"
+        case routing = "Routing"
+        case performance = "Performance"
+        case diagnostics = "Diagnostics"
+
+        public var id: String { rawValue }
+
+        public var iconName: String {
+            switch self {
+            case .overview: return "square.grid.2x2"
+            case .providers: return "server.rack"
+            case .modelLibrary: return "cpu"
+            case .routing: return "arrow.triangle.branch"
+            case .performance: return "chart.xyaxis.line"
+            case .diagnostics: return "stethoscope"
+            }
+        }
+    }
+
+    // AI Control Center Observability State
+    public var selectedSection: ControlCenterSection = .overview
+    public var analyticsSummary: AnalyticsSummary? = nil
+    public var analyticsTimeFilter: AnalyticsTimeFilter = .allTime
+    public var recentRoutingEvents: [RoutingEvent] = []
+    public var diagnosticsReport: DiagnosticsReport? = nil
+    public var isRunningDiagnostics: Bool = false
+    public var isClearAnalyticsDialogPresented: Bool = false
+    public var isExportDiagnosticsSheetPresented: Bool = false
+    public var exportedReportText: String = ""
+    public var modelSearchText: String = ""
+    public var modelProviderFilter: ProviderID? = nil
 
     private let context: AppContext
     private let dependencies: Dependencies
@@ -121,7 +298,17 @@ public final class MainWindowModel {
             self.modelInput = ModelID.default.rawValue
         }
 
+        self.activeProviderID = dependencies.getActiveProviderAction()
+        self.providerPriority = dependencies.getProviderPriorityAction()
+        self.isFailoverEnabled = dependencies.getFailoverEnabledAction()
         self.shortcutStatus = dependencies.shortcutStatusProvider()
+
+        var initialStates: [ProviderID: ProviderCardState] = [:]
+        for provider in ProviderID.allCases {
+            let config = dependencies.getProviderConfigAction(provider)
+            initialStates[provider] = ProviderCardState(config: config)
+        }
+        self.providerStates = initialStates
 
         if context.configurationIssue != nil {
             self.status = .degraded
@@ -132,17 +319,39 @@ public final class MainWindowModel {
     }
 
     public func refresh() async {
-        // Refresh permissions and credentials without timers (UI_SPECIFICATION §4.5)
         let perm = dependencies.permissions.accessibilityState()
         self.isAccessibilityGranted = (perm == .granted)
 
-        self.hasAPIKey = await dependencies.hasAPIKeyProvider()
+        self.activeProviderID = dependencies.getActiveProviderAction()
+        self.providerPriority = dependencies.getProviderPriorityAction()
+        self.isFailoverEnabled = dependencies.getFailoverEnabledAction()
+
+        for provider in ProviderID.allCases {
+            let hasKey: Bool
+            if provider == .gemini {
+                hasKey = await dependencies.hasAPIKeyProvider()
+            } else {
+                hasKey = await dependencies.providerKeyStatusProvider(provider)
+            }
+
+            var state = providerStates[provider] ?? ProviderCardState(config: dependencies.getProviderConfigAction(provider))
+            state.hasKey = hasKey
+            state.config = dependencies.getProviderConfigAction(provider)
+            if !hasKey {
+                state.connectionStatus = .notConfigured
+            }
+            self.providerStates[provider] = state
+        }
+
+        self.hasAPIKey = self.providerStates[activeProviderID]?.hasKey ?? false
         self.isPrivacyReviewed = dependencies.preferences.privacyNoticeAcknowledgedVersion >= PrivacyNoticeView.noticeVersion
         self.copyFallbackEnabled = dependencies.preferences.copyFallbackEnabled
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
         self.privacyState.windowExclusionApplied = currentPrivacy
         self.shortcutStatus = dependencies.shortcutStatusProvider()
+
+        await refreshAnalytics()
 
         updateStatus()
     }
@@ -154,7 +363,9 @@ public final class MainWindowModel {
             return
         }
 
-        if isAccessibilityGranted && hasAPIKey && isPrivacyReviewed {
+        let keyConfigured = providerStates[activeProviderID]?.hasKey ?? hasAPIKey
+
+        if isAccessibilityGranted && keyConfigured && isPrivacyReviewed {
             self.status = .ready
             self.statusText = "Ready"
         } else {
@@ -164,7 +375,8 @@ public final class MainWindowModel {
     }
 
     public var isSetupComplete: Bool {
-        isAccessibilityGranted && hasAPIKey && isPrivacyReviewed
+        let keyConfigured = providerStates[activeProviderID]?.hasKey ?? hasAPIKey
+        return isAccessibilityGranted && keyConfigured && isPrivacyReviewed
     }
 
     public func requestAccessibility() {
@@ -175,60 +387,210 @@ public final class MainWindowModel {
         dependencies.permissions.openAccessibilitySettings()
     }
 
+    // MARK: - Legacy Gemini Key Actions (Forward to .gemini)
+
     public func saveAPIKey(_ keyText: String) async {
+        await saveAPIKey(keyText, for: .gemini)
+    }
+
+    public func removeAPIKey() async {
+        await removeAPIKey(for: .gemini)
+    }
+
+    public func testConnection() async {
+        await testConnection(for: activeProviderID)
+    }
+
+    // MARK: - Multi-Provider Actions
+
+    public func saveAPIKey(_ keyText: String, for provider: ProviderID) async {
         let trimmed = keyText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
         isSavingKey = true
-        let result = await dependencies.saveAPIKeyAction(trimmed)
+        let result: Result<Void, CredentialStoreError>
+        if provider == .gemini {
+            result = await dependencies.saveAPIKeyAction(trimmed)
+        } else {
+            result = await dependencies.saveProviderKeyAction(trimmed, provider)
+        }
         isSavingKey = false
 
         switch result {
         case .success:
-            self.hasAPIKey = true
-            self.apiKeyInput = ""
-            self.apiKeyStatusMessage = "Saved in Keychain"
+            if var state = providerStates[provider] {
+                state.hasKey = true
+                state.apiKeyInput = ""
+                state.isReplacingKey = false
+                state.statusMessage = "Saved in Keychain"
+                state.connectionStatus = .notConfigured
+                providerStates[provider] = state
+            }
+            if provider == activeProviderID {
+                self.hasAPIKey = true
+                self.apiKeyInput = ""
+                self.apiKeyStatusMessage = "Saved in Keychain"
+            }
         case .failure(let error):
-            self.apiKeyStatusMessage = MessageCatalog.presentation(for: error).message
+            let msg = MessageCatalog.presentation(for: error).message
+            if var state = providerStates[provider] {
+                state.statusMessage = msg
+                providerStates[provider] = state
+            }
+            if provider == activeProviderID {
+                self.apiKeyStatusMessage = msg
+            }
         }
         updateStatus()
     }
 
-    public func removeAPIKey() async {
-        let success = await dependencies.deleteAPIKeyAction()
+    public func removeAPIKey(for provider: ProviderID) async {
+        let success: Bool
+        if provider == .gemini {
+            success = await dependencies.deleteAPIKeyAction()
+        } else {
+            success = await dependencies.deleteProviderKeyAction(provider)
+        }
+
         if success {
-            self.hasAPIKey = false
-            self.apiKeyInput = ""
-            self.apiKeyStatusMessage = nil
-            self.testConnectionResult = nil
+            if var state = providerStates[provider] {
+                state.hasKey = false
+                state.apiKeyInput = ""
+                state.statusMessage = nil
+                state.connectionStatus = .notConfigured
+                providerStates[provider] = state
+            }
+            if provider == activeProviderID {
+                self.hasAPIKey = false
+                self.apiKeyInput = ""
+                self.apiKeyStatusMessage = nil
+                self.testConnectionResult = nil
+            }
         }
         updateStatus()
     }
 
-    public func testConnection() async {
-        guard hasAPIKey else { return }
-        guard !isTestingConnection else { return }
-        isTestingConnection = true
-        testConnectionResult = nil
-        defer {
-            isTestingConnection = false
+    public func testConnection(for provider: ProviderID) async {
+        guard var state = providerStates[provider] else { return }
+        guard state.hasKey else { return }
+        guard !state.isTestingConnection else { return }
+
+        state.isTestingConnection = true
+        state.statusMessage = nil
+        providerStates[provider] = state
+
+        if provider == activeProviderID {
+            isTestingConnection = true
+            testConnectionResult = nil
         }
-        let trimmed = modelInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            if let _ = ModelID(validating: trimmed) {
-                self.modelError = nil
-                self.modelInput = trimmed
-                dependencies.preferences.modelIDOverride = (trimmed == ModelID.default.rawValue) ? nil : trimmed
-            } else {
-                self.modelError = MessageCatalog.presentation(forInvalidModel: ()).message
-                isTestConnectionSuccess = false
-                testConnectionResult = "Invalid model identifier: \"\(trimmed)\""
+
+        defer {
+            if var s = providerStates[provider] {
+                s.isTestingConnection = false
+                providerStates[provider] = s
+            }
+            if provider == activeProviderID {
+                isTestingConnection = false
+            }
+        }
+
+        let (connStatus, message) = await dependencies.testProviderConnectionAction(provider)
+
+        if var s = providerStates[provider] {
+            s.connectionStatus = connStatus
+            s.statusMessage = message
+            providerStates[provider] = s
+        }
+
+        if provider == activeProviderID {
+            isTestConnectionSuccess = connStatus.isConnected
+            testConnectionResult = message
+        }
+    }
+
+    public func fetchModels(for provider: ProviderID) async {
+        guard var state = providerStates[provider] else { return }
+        state.isLoadingModels = true
+        providerStates[provider] = state
+        defer {
+            if var s = providerStates[provider] {
+                s.isLoadingModels = false
+                providerStates[provider] = s
+            }
+        }
+
+        let models = await dependencies.fetchModelsAction(provider)
+        if !models.isEmpty, var s = providerStates[provider] {
+            s.availableModels = models
+            providerStates[provider] = s
+        }
+    }
+
+    public func setSelectedModel(_ modelID: String, for provider: ProviderID) {
+        guard var state = providerStates[provider] else { return }
+        state.config.selectedModel = modelID
+        providerStates[provider] = state
+        dependencies.saveProviderConfigAction(state.config)
+
+        if provider == .gemini {
+            setModel(modelID)
+        }
+    }
+
+    public func setCustomBaseURL(_ url: String, for provider: ProviderID) {
+        guard var state = providerStates[provider] else { return }
+        state.config.customBaseURL = url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : url
+        providerStates[provider] = state
+        dependencies.saveProviderConfigAction(state.config)
+    }
+
+    public func setProviderEnabled(_ enabled: Bool, for provider: ProviderID) {
+        guard var state = providerStates[provider] else { return }
+        if !enabled {
+            // Must support a minimum of one enabled provider
+            let otherEnabledCount = providerStates.values.filter { $0.id != provider && $0.config.isEnabled }.count
+            if otherEnabledCount == 0 {
                 return
             }
         }
-        let (success, message) = await dependencies.testConnectionAction()
-        isTestConnectionSuccess = success
-        testConnectionResult = message
+        state.config.isEnabled = enabled
+        providerStates[provider] = state
+        dependencies.saveProviderConfigAction(state.config)
+    }
+
+    public func setFailoverEnabled(_ enabled: Bool) {
+        self.isFailoverEnabled = enabled
+        dependencies.saveFailoverEnabledAction(enabled)
+    }
+
+    public func moveProviderUp(_ provider: ProviderID) {
+        guard let index = providerPriority.firstIndex(of: provider), index > 0 else { return }
+        var list = providerPriority
+        list.swapAt(index, index - 1)
+        self.providerPriority = list
+        dependencies.saveProviderPriorityAction(list)
+    }
+
+    public func moveProviderDown(_ provider: ProviderID) {
+        guard let index = providerPriority.firstIndex(of: provider), index < providerPriority.count - 1 else { return }
+        var list = providerPriority
+        list.swapAt(index, index + 1)
+        self.providerPriority = list
+        dependencies.saveProviderPriorityAction(list)
+    }
+
+    public func moveProvider(from source: IndexSet, to destination: Int) {
+        var list = providerPriority
+        list.move(fromOffsets: source, toOffset: destination)
+        self.providerPriority = list
+        dependencies.saveProviderPriorityAction(list)
+    }
+
+    public func setActiveProvider(_ provider: ProviderID) {
+        self.activeProviderID = provider
+        dependencies.setActiveProviderAction(provider)
+        self.hasAPIKey = providerStates[provider]?.hasKey ?? false
+        updateStatus()
     }
 
     public func acknowledgePrivacyNotice() {
@@ -306,5 +668,74 @@ public final class MainWindowModel {
 
     public func restart() {
         dependencies.restartAction()
+    }
+
+    // MARK: - AI Control Center Navigation & Actions
+
+    public func setControlCenterSection(_ section: ControlCenterSection) {
+        self.selectedSection = section
+    }
+
+    public func setAnalyticsTimeFilter(_ filter: AnalyticsTimeFilter) async {
+        self.analyticsTimeFilter = filter
+        await refreshAnalytics()
+    }
+
+    public func refreshAnalytics() async {
+        self.analyticsSummary = await dependencies.fetchAnalyticsSummaryAction(analyticsTimeFilter)
+        self.recentRoutingEvents = await dependencies.fetchRoutingEventsAction()
+    }
+
+    public func clearAnalytics() async {
+        await dependencies.clearAnalyticsAction()
+        await refreshAnalytics()
+    }
+
+    public func runDiagnostics() async {
+        guard !isRunningDiagnostics else { return }
+        isRunningDiagnostics = true
+        defer { isRunningDiagnostics = false }
+        let report = await dependencies.runDiagnosticsAction()
+        self.diagnosticsReport = report
+        self.exportedReportText = report.formattedPlainText()
+    }
+
+    public func prepareExportDiagnostics() {
+        if let report = diagnosticsReport {
+            self.exportedReportText = report.formattedPlainText()
+        }
+        self.isExportDiagnosticsSheetPresented = true
+    }
+
+    public func selectModel(_ modelID: String, for providerID: ProviderID) {
+        setSelectedModel(modelID, for: providerID)
+    }
+
+    public var allAvailableModels: [(providerID: ProviderID, model: ProviderModel)] {
+        var result: [(providerID: ProviderID, model: ProviderModel)] = []
+        for id in ProviderID.allCases {
+            if let state = providerStates[id] {
+                for model in state.availableModels {
+                    result.append((providerID: id, model: model))
+                }
+            }
+        }
+        return result
+    }
+
+    public var filteredModels: [(providerID: ProviderID, model: ProviderModel)] {
+        allAvailableModels.filter { item in
+            if let filter = modelProviderFilter, item.providerID != filter {
+                return false
+            }
+            if !modelSearchText.isEmpty {
+                let query = modelSearchText.lowercased()
+                let matchesName = item.model.displayName.lowercased().contains(query)
+                let matchesID = item.model.id.lowercased().contains(query)
+                let matchesCap = item.model.capabilities?.contains(where: { $0.lowercased().contains(query) }) ?? false
+                return matchesName || matchesID || matchesCap
+            }
+            return true
+        }
     }
 }

@@ -5,7 +5,16 @@ public enum PanelContentState: Equatable, Sendable {
     case empty
     case acquiring
     case requesting(appName: String, characterCount: Int, isTakingLonger: Bool)
-    case succeeded(text: String, isTruncated: Bool, restoreSkipped: Bool)
+    case succeeded(
+        text: String,
+        isTruncated: Bool,
+        restoreSkipped: Bool,
+        providerID: ProviderID? = nil,
+        requestedModel: String? = nil,
+        actualServingModel: String? = nil,
+        durationSeconds: Double? = nil,
+        tokenUsage: TokenUsage? = nil
+    )
     case failed(presentation: MessagePresentation, cooldownSeconds: Int?)
 
     public init(from phase: AssistantController.Phase) {
@@ -17,7 +26,16 @@ public enum PanelContentState: Equatable, Sendable {
         case .requesting(let summary):
             self = .requesting(appName: summary.appName, characterCount: summary.characterCount, isTakingLonger: summary.isTakingLonger)
         case .succeeded(let content):
-            self = .succeeded(text: content.text, isTruncated: content.isTruncated, restoreSkipped: content.restoreSkipped)
+            self = .succeeded(
+                text: content.text,
+                isTruncated: content.isTruncated,
+                restoreSkipped: content.restoreSkipped,
+                providerID: content.providerID,
+                requestedModel: content.requestedModel,
+                actualServingModel: content.actualServingModel,
+                durationSeconds: content.durationSeconds,
+                tokenUsage: content.tokenUsage
+            )
         case .failed(let failure):
             self = .failed(presentation: failure.presentation, cooldownSeconds: failure.cooldownSeconds)
         }
@@ -192,7 +210,7 @@ public struct PanelView: View {
         case .requesting(let appName, let characterCount, let isTakingLonger):
             requestingContentView(appName: appName, characterCount: characterCount, isTakingLonger: isTakingLonger)
 
-        case .succeeded(let text, _, _):
+        case .succeeded(let text, _, _, _, _, _, _, _):
             ScrollView {
                 ResponsePresentationView(
                     text: text,
@@ -342,16 +360,35 @@ public struct PanelView: View {
                 .accessibilityLabel("Cancel")
             }
 
-        case .succeeded(_, let isTruncated, let restoreSkipped):
-            HStack(alignment: .center) {
-                if isTruncated {
-                    Text(MessageCatalog.Notices.incompleteResponse)
-                        .font(.footnote)
-                        .foregroundStyle(DoomTheme.textTertiary)
-                } else if restoreSkipped {
-                    Text(MessageCatalog.Notices.restoreSkipped)
-                        .font(.footnote)
-                        .foregroundStyle(DoomTheme.textTertiary)
+        case .succeeded(_, let isTruncated, let restoreSkipped, let providerID, let requestedModel, let actualServingModel, let durationSeconds, let tokenUsage):
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if isTruncated {
+                        Text(MessageCatalog.Notices.incompleteResponse)
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    } else if restoreSkipped {
+                        Text(MessageCatalog.Notices.restoreSkipped)
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+
+                    if let providerID = providerID {
+                        let header = providerBadgeText(
+                            providerID: providerID,
+                            requestedModel: requestedModel,
+                            actualServingModel: actualServingModel
+                        )
+                        Text(header)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DoomTheme.textSecondary)
+
+                        if let meta = attributionMetadataText(tokenUsage: tokenUsage, durationSeconds: durationSeconds) {
+                            Text(meta)
+                                .font(.system(size: 10, weight: .regular))
+                                .foregroundStyle(DoomTheme.textTertiary)
+                        }
+                    }
                 }
 
                 Spacer()
@@ -393,6 +430,17 @@ public struct PanelView: View {
                 }
             }
         }
+    }
+
+    private func attributionMetadataText(tokenUsage: TokenUsage?, durationSeconds: Double?) -> String? {
+        var metaParts: [String] = []
+        if let usage = tokenUsage, usage.totalTokens > 0 {
+            metaParts.append("\(usage.totalTokens) tokens")
+        }
+        if let duration = durationSeconds {
+            metaParts.append(String(format: "%.1f seconds", duration))
+        }
+        return metaParts.isEmpty ? nil : metaParts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -480,7 +528,7 @@ public struct PanelView: View {
 
     private func handleCopyAction() {
         #if canImport(AppKit)
-        if case .succeeded(let text, _, _) = state {
+        if case .succeeded(let text, _, _, _, _, _, _, _) = state {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(text, forType: .string)
@@ -500,5 +548,20 @@ public struct PanelView: View {
         pb.clearContents()
         pb.setString(code, forType: .string)
         #endif
+    }
+
+    private func providerBadgeText(
+        providerID: ProviderID,
+        requestedModel: String?,
+        actualServingModel: String?
+    ) -> String {
+        let name = providerID.rawValue.uppercased()
+        guard let serving = actualServingModel, !serving.isEmpty else {
+            return name
+        }
+        if providerID == .freeLLMAPI, let requested = requestedModel, requested == "auto" && serving != "auto" {
+            return "\(name) · auto (routed via \(serving))"
+        }
+        return "\(name) · \(serving)"
     }
 }

@@ -6,7 +6,7 @@ public enum ThinkingLevel: String, Equatable, Sendable, Codable {
     case high
 }
 
-public struct TokenUsage: Equatable, Sendable {
+public struct TokenUsage: Equatable, Sendable, Codable {
     public let totalInputTokens: Int
     public let totalOutputTokens: Int
     public let totalThoughtTokens: Int
@@ -24,11 +24,27 @@ public struct GenerationResult: Equatable, Sendable {
     public let text: String
     public let isTruncated: Bool
     public let usage: TokenUsage?
+    public let providerID: ProviderID?
+    public let requestedModel: String?
+    public let actualServingModel: String?
+    public let durationSeconds: Double?
 
-    public init(text: String, isTruncated: Bool = false, usage: TokenUsage? = nil) {
+    public init(
+        text: String,
+        isTruncated: Bool = false,
+        usage: TokenUsage? = nil,
+        providerID: ProviderID? = nil,
+        requestedModel: String? = nil,
+        actualServingModel: String? = nil,
+        durationSeconds: Double? = nil
+    ) {
         self.text = text
         self.isTruncated = isTruncated
         self.usage = usage
+        self.providerID = providerID
+        self.requestedModel = requestedModel
+        self.actualServingModel = actualServingModel
+        self.durationSeconds = durationSeconds
     }
 }
 
@@ -48,19 +64,25 @@ public struct GenerationRequest: Equatable, Sendable {
     public let systemInstruction: String
     public let maxOutputTokens: Int
     public let thinkingLevel: ThinkingLevel
+    public let providerID: ProviderID?
+    public let temperature: Double?
 
     public init(
         text: SelectedText,
         model: ModelID,
         systemInstruction: String,
         maxOutputTokens: Int,
-        thinkingLevel: ThinkingLevel
+        thinkingLevel: ThinkingLevel,
+        providerID: ProviderID? = nil,
+        temperature: Double? = nil
     ) {
         self.text = text
         self.model = model
         self.systemInstruction = systemInstruction
         self.maxOutputTokens = maxOutputTokens
         self.thinkingLevel = thinkingLevel
+        self.providerID = providerID
+        self.temperature = temperature
     }
 
     public static func make(
@@ -68,14 +90,18 @@ public struct GenerationRequest: Equatable, Sendable {
         model: ModelID = GeminiConfiguration.defaultModelID,
         systemInstruction: String = GeminiConfiguration.systemInstructionV1,
         maxOutputTokens: Int = GeminiConfiguration.maxOutputTokens,
-        thinkingLevel: ThinkingLevel = GeminiConfiguration.defaultThinkingLevel
+        thinkingLevel: ThinkingLevel = GeminiConfiguration.defaultThinkingLevel,
+        providerID: ProviderID? = nil,
+        temperature: Double? = nil
     ) -> GenerationRequest {
         GenerationRequest(
             text: text,
             model: model,
             systemInstruction: systemInstruction,
             maxOutputTokens: maxOutputTokens,
-            thinkingLevel: thinkingLevel
+            thinkingLevel: thinkingLevel,
+            providerID: providerID,
+            temperature: temperature
         )
     }
 }

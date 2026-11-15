@@ -32,7 +32,7 @@ public struct SystemKeychainRawProvider: KeychainRawProviding {
     }
 }
 
-public final class KeychainCredentialStore: CredentialStoring, Sendable {
+public final class KeychainCredentialStore: ProviderCredentialStoring, Sendable {
     public let service: String
     public let account: String
     private let provider: any KeychainRawProviding
@@ -47,7 +47,45 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
         self.provider = provider
     }
 
+    // MARK: - ProviderCredentialStoring
+
+    public func hasAPIKey(for provider: ProviderID) async throws(CredentialStoreError) -> Bool {
+        try await hasAPIKey(account: provider.keychainAccount)
+    }
+
+    public func readAPIKey(for provider: ProviderID) async throws(CredentialStoreError) -> APIKey? {
+        try await readAPIKey(account: provider.keychainAccount)
+    }
+
+    public func saveAPIKey(_ key: APIKey, for provider: ProviderID) async throws(CredentialStoreError) {
+        try await saveAPIKey(key, account: provider.keychainAccount)
+    }
+
+    public func deleteAPIKey(for provider: ProviderID) async throws(CredentialStoreError) {
+        try await deleteAPIKey(account: provider.keychainAccount)
+    }
+
+    // MARK: - Legacy CredentialStoring (defaults to self.account / Gemini)
+
     public func hasAPIKey() async throws(CredentialStoreError) -> Bool {
+        try await hasAPIKey(account: self.account)
+    }
+
+    public func readAPIKey() async throws(CredentialStoreError) -> APIKey? {
+        try await readAPIKey(account: self.account)
+    }
+
+    public func saveAPIKey(_ key: APIKey) async throws(CredentialStoreError) {
+        try await saveAPIKey(key, account: self.account)
+    }
+
+    public func deleteAPIKey() async throws(CredentialStoreError) {
+        try await deleteAPIKey(account: self.account)
+    }
+
+    // MARK: - Parameterized Implementation
+
+    public func hasAPIKey(account: String) async throws(CredentialStoreError) -> Bool {
         // SEC-02: Query attributes only, NEVER kSecReturnData
         var query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
@@ -65,8 +103,6 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
             return true
         }
 
-        // If not found in Data Protection Keychain or Data Protection is unentitled (-34018),
-        // query the standard macOS Keychain.
         if status == errSecItemNotFound || status == errSecMissingEntitlement {
             query.removeValue(forKey: kSecUseDataProtectionKeychain)
             status = provider.itemCopyMatching(query as CFDictionary, &result)
@@ -89,7 +125,7 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
         }
     }
 
-    public func readAPIKey() async throws(CredentialStoreError) -> APIKey? {
+    public func readAPIKey(account: String) async throws(CredentialStoreError) -> APIKey? {
         // Secret read: only performed immediately before making a request
         var query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
@@ -123,7 +159,7 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
 
         guard let data = result as? Data,
               let string = String(data: data, encoding: .utf8),
-              let apiKey = APIKey(validating: string) else {
+              let apiKey = APIKey(validating: string, minLength: 1) else {
             logger.error("Stored API key format invalid in Keychain")
             throw CredentialStoreError.invalidKeyFormat
         }
@@ -131,10 +167,10 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
         return apiKey
     }
 
-    public func saveAPIKey(_ key: APIKey) async throws(CredentialStoreError) {
+    public func saveAPIKey(_ key: APIKey, account: String) async throws(CredentialStoreError) {
         let keyData = Data(key.accessKey().utf8)
 
-        let exists = try await hasAPIKey()
+        let exists = try await hasAPIKey(account: account)
         var status: OSStatus = errSecSuccess
 
         if exists {
@@ -154,14 +190,12 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
                 status = provider.itemUpdate(updateQuery as CFDictionary, attributesToUpdate as CFDictionary)
             }
             if status == errSecItemNotFound || status == errSecAuthFailed || status == errSecInteractionNotAllowed {
-                // If update returned not found or access denied due to old ACL, delete and re-add cleanly
-                _ = try? await deleteAPIKey()
-                status = try performAdd(keyData: keyData)
+                _ = try? await deleteAPIKey(account: account)
+                status = try performAdd(keyData: keyData, account: account)
             }
         } else {
-            status = try performAdd(keyData: keyData)
+            status = try performAdd(keyData: keyData, account: account)
             if status == errSecDuplicateItem {
-                // Duplicate item encountered on insertion; update the existing item instead of blindly retrying
                 var updateQuery: [CFString: Any] = [
                     kSecClass: kSecClassGenericPassword,
                     kSecAttrService: service as CFString,
@@ -194,7 +228,7 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
         }
     }
 
-    private func performAdd(keyData: Data) throws(CredentialStoreError) -> OSStatus {
+    private func performAdd(keyData: Data, account: String) throws(CredentialStoreError) -> OSStatus {
         var addQuery: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service as CFString,
@@ -213,7 +247,7 @@ public final class KeychainCredentialStore: CredentialStoring, Sendable {
         return status
     }
 
-    public func deleteAPIKey() async throws(CredentialStoreError) {
+    public func deleteAPIKey(account: String) async throws(CredentialStoreError) {
         var query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service as CFString,

@@ -29,6 +29,7 @@ public enum GenerationError: Error, Equatable, Sendable {
     case blocked(reason: BlockReason)
     case emptyResponse
     case malformedResponse
+    case allProvidersFailed(summary: String)
 
     public static func server(status: Int) -> GenerationError {
         .server(status: status, code: nil, message: nil)
@@ -58,6 +59,7 @@ public enum GenerationError: Error, Equatable, Sendable {
         case (.blocked(let a), .blocked(let b)): return a == b
         case (.emptyResponse, .emptyResponse): return true
         case (.malformedResponse, .malformedResponse): return true
+        case (.allProvidersFailed(let a), .allProvidersFailed(let b)): return a == b
         default: return false
         }
     }

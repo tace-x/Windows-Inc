@@ -7,7 +7,11 @@ public struct APIKey: Equatable, Sendable, CustomStringConvertible, CustomDebugS
     public var debugDescription: String { "<redacted>" }
 
     public init?(validating key: String) {
-        guard key.count >= 20 && key.count <= 256 else { return nil }
+        self.init(validating: key, minLength: 20)
+    }
+
+    public init?(validating key: String, minLength: Int) {
+        guard key.count >= minLength && key.count <= 256 else { return nil }
         guard !key.contains(where: { $0.isWhitespace }) else { return nil }
         guard key.allSatisfy({ char in
             guard let ascii = char.asciiValue else { return false }

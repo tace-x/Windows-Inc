@@ -9,6 +9,10 @@ private struct AppPreferences: PreferencesStoring {
     private let privacyKey = "privacyNoticeAcknowledgedVersion"
     private let copyFallbackKey = "copyFallbackEnabled"
     private let modelOverrideKey = "modelIDOverride"
+    private let activeProviderKey = "activeProviderID"
+    private let providerPriorityKey = "providerPriorityOrder"
+    private let isFailoverEnabledKey = "isFailoverEnabled"
+    private let providerConfigPrefix = "providerConfig_"
 
     var privacyNoticeAcknowledgedVersion: Int {
         get { UserDefaults.standard.integer(forKey: privacyKey) }
@@ -28,6 +32,63 @@ private struct AppPreferences: PreferencesStoring {
             } else {
                 UserDefaults.standard.removeObject(forKey: modelOverrideKey)
             }
+        }
+    }
+
+    var activeProviderID: ProviderID {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: activeProviderKey),
+                  let id = ProviderID(rawValue: raw) else {
+                return .gemini
+            }
+            return id
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: activeProviderKey)
+        }
+    }
+
+    var providerPriority: [ProviderID] {
+        get {
+            guard let array = UserDefaults.standard.stringArray(forKey: providerPriorityKey) else {
+                return ProviderID.defaultPriority
+            }
+            var list = array.compactMap { ProviderID(rawValue: $0) }
+            for p in ProviderID.allCases where !list.contains(p) {
+                list.append(p)
+            }
+            return list
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue.map(\.rawValue), forKey: providerPriorityKey)
+        }
+    }
+
+    var isFailoverEnabled: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: isFailoverEnabledKey) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: isFailoverEnabledKey)
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue, forKey: isFailoverEnabledKey)
+        }
+    }
+
+    func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration {
+        let key = providerConfigPrefix + providerID.rawValue
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let config = try? JSONDecoder().decode(ProviderConfiguration.self, from: data) else {
+            return ProviderConfiguration.defaultConfiguration(for: providerID)
+        }
+        return config
+    }
+
+    func saveProviderConfiguration(_ configuration: ProviderConfiguration) {
+        let key = providerConfigPrefix + configuration.providerID.rawValue
+        if let data = try? JSONEncoder().encode(configuration) {
+            UserDefaults.standard.set(data, forKey: key)
         }
     }
 }
@@ -112,14 +173,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             account: "gemini-api-key"
         )
         self.credentialStore = keyStore
-        let client = GeminiClient()
-        self.geminiClient = client
+        let multiProvider = MultiProviderManager(
+            credentials: keyStore,
+            preferences: prefs
+        )
+        self.geminiClient = multiProvider
 
         let assistantDeps = AssistantDependencies(
             permissions: perms,
             credentials: keyStore,
             textAcquirer: acquirer,
-            ai: client,
+            ai: multiProvider,
             preferences: prefs,
             copyToPasteboard: { text in
                 NSPasteboard.general.clearContents()
@@ -194,6 +258,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return .unavailable(reason: "Screen Recording permission not granted (required for self-test)")
                 }
                 return await controller.runSelfTest(osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
+            },
+            providerKeyStatusProvider: { (providerID: ProviderID) in
+                (try? await keyStore.hasAPIKey(for: providerID)) ?? false
+            },
+            saveProviderKeyAction: { (key: String, providerID: ProviderID) in
+                let minLen = (providerID == .freeLLMAPI ? 1 : (providerID == .groq ? 10 : 20))
+                guard let validated = APIKey(validating: key, minLength: minLen) else {
+                    return .failure(.invalidKeyFormat)
+                }
+                do {
+                    try await keyStore.saveAPIKey(validated, for: providerID)
+                    return .success(())
+                } catch let error as CredentialStoreError {
+                    return .failure(error)
+                } catch {
+                    return .failure(.unexpectedStatus(-1))
+                }
+            },
+            deleteProviderKeyAction: { (providerID: ProviderID) in
+                do {
+                    try await keyStore.deleteAPIKey(for: providerID)
+                    return true
+                } catch {
+                    return false
+                }
+            },
+            testProviderConnectionAction: { (providerID: ProviderID) in
+                await multiProvider.testConnection(for: providerID)
+            },
+            fetchModelsAction: { (providerID: ProviderID) in
+                await multiProvider.fetchModels(for: providerID)
+            },
+            saveProviderConfigAction: { (config: ProviderConfiguration) in
+                prefs.saveProviderConfiguration(config)
+            },
+            getProviderConfigAction: { (providerID: ProviderID) in
+                prefs.providerConfiguration(for: providerID)
+            },
+            setActiveProviderAction: { (providerID: ProviderID) in
+                prefs.activeProviderID = providerID
+            },
+            getActiveProviderAction: {
+                prefs.activeProviderID
+            },
+            saveProviderPriorityAction: { (priority: [ProviderID]) in
+                prefs.providerPriority = priority
+            },
+            getProviderPriorityAction: {
+                prefs.providerPriority
+            },
+            saveFailoverEnabledAction: { (enabled: Bool) in
+                prefs.isFailoverEnabled = enabled
+            },
+            getFailoverEnabledAction: {
+                prefs.isFailoverEnabled
+            },
+            fetchAnalyticsSummaryAction: { (filter: AnalyticsTimeFilter) in
+                let events = await multiProvider.analytics.fetchEvents()
+                return AnalyticsSummary.compute(from: events, filter: filter)
+            },
+            fetchRoutingEventsAction: {
+                await multiProvider.analytics.fetchRoutingEvents()
+            },
+            clearAnalyticsAction: {
+                await multiProvider.analytics.clear()
+            },
+            runDiagnosticsAction: {
+                await multiProvider.runDiagnostics(
+                    appVersion: loadedContext.configuration.version,
+                    appBuild: loadedContext.configuration.build,
+                    bundleIdentifier: loadedContext.configuration.bundleIdentifier,
+                    operatingSystemVersion: ProcessInfo.processInfo.operatingSystemVersionString
+                )
             }
         )
 
@@ -289,7 +426,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let success = mainWindowModel.isTestConnectionSuccess
         let msg = mainWindowModel.testConnectionResult ?? "nil"
 
-        if let diag = (geminiClient as? GeminiClient)?.lastDiagnostics {
+        if let diag = (geminiClient as? GeminiClient)?.lastDiagnostics ?? (geminiClient as? MultiProviderManager)?.lastDiagnostics {
             writeLine("DIAG_REQUEST_START: \(diag.startTimestamp)")
             writeLine("DIAG_REQUEST_COMPLETION: \(diag.completionTimestamp)")
             writeLine("DIAG_ENDPOINT: \(diag.endpoint)")
@@ -368,19 +505,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
+            contentRect: NSRect(x: 0, y: 0, width: 720, height: 740),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        window.title = "DOOM"
+        window.title = "DOOM — AI Control Center"
         window.identifier = NSUserInterfaceItemIdentifier("main")
-        window.minSize = NSSize(width: 560, height: 480)
-        window.maxSize = NSSize(width: 560, height: CGFloat.greatestFiniteMagnitude)
+        window.minSize = NSSize(width: 640, height: 560)
+        window.maxSize = NSSize(width: 1000, height: CGFloat.greatestFiniteMagnitude)
         window.center()
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
-        let hosting = NSHostingView(rootView: MainWindowView(model: mainWindowModel))
+        let hosting = NSHostingView(
+            rootView: MainWindowView(
+                model: mainWindowModel,
+                onCopyReport: { reportText in
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString(reportText, forType: .string)
+                }
+            )
+        )
         window.contentView = hosting
         self.nativeMainWindow = window
         window.makeKeyAndOrderFront(nil)

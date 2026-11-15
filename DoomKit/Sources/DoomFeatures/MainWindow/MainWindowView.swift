@@ -4,11 +4,20 @@ import DoomCore
 @MainActor
 public struct MainWindowView: View {
     @Bindable public var model: MainWindowModel
-    @State private var isReplacingKey: Bool = false
-    @State private var replacementKeyInput: String = ""
+    public var onCopyReport: ((String) -> Void)?
 
-    public init(model: MainWindowModel) {
+    @State private var replacingKeyProviders: Set<ProviderID> = []
+    @State private var keyInputs: [ProviderID: String] = [:]
+    @State private var freeLLMAPIBaseURL: String = "http://localhost:3001/v1"
+    @State private var providerToRemoveKey: ProviderID? = nil
+    @State private var isSystemSettingsExpanded: Bool = false
+
+    public init(
+        model: MainWindowModel,
+        onCopyReport: ((String) -> Void)? = nil
+    ) {
         self.model = model
+        self.onCopyReport = onCopyReport
     }
 
     public var body: some View {
@@ -16,30 +25,38 @@ public struct MainWindowView: View {
             DoomTheme.background
                 .ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
-                    // 1. Header
-                    headerSection
+            VStack(spacing: 0) {
+                // 1. Executive Header & Control Center Navigation
+                controlCenterHeader
 
-                    // 2. Setup checklist
-                    setupChecklistSection
+                Divider().background(DoomTheme.steel.opacity(0.3))
 
-                    // 3. Gemini Settings
-                    geminiSection
+                // 2. Active Section Scroll Content
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
+                        switch model.selectedSection {
+                        case .overview:
+                            overviewSection
+                        case .providers:
+                            providersSection
+                        case .modelLibrary:
+                            modelLibrarySection
+                        case .routing:
+                            routingSection
+                        case .performance:
+                            performanceSection
+                        case .diagnostics:
+                            diagnosticsSection
+                        }
 
-                    // 4. Shortcuts
-                    shortcutsSection
-
-                    // 5. Privacy
-                    privacySection
-
-                    // 6. About
-                    aboutSection
+                        // Collapsible System Settings (Checklist, Shortcuts, Privacy)
+                        systemSettingsSection
+                    }
+                    .padding(DoomTheme.Spacing.l)
                 }
-                .padding(DoomTheme.Spacing.l)
             }
         }
-        .frame(minWidth: 560, maxWidth: 560, minHeight: 480)
+        .frame(minWidth: 640, minHeight: 560)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $model.isPrivacySheetPresented) {
             PrivacyNoticeView(
@@ -51,53 +68,130 @@ public struct MainWindowView: View {
                 }
             )
         }
+        .sheet(isPresented: $model.isExportDiagnosticsSheetPresented) {
+            diagnosticsExportSheet
+        }
         .confirmationDialog(
             "Remove the API key from this Mac?",
             isPresented: $model.isRemoveKeyAlertPresented,
             titleVisibility: .visible
         ) {
             Button("Remove", role: .destructive) {
+                if let provider = providerToRemoveKey {
+                    Task {
+                        await model.removeAPIKey(for: provider)
+                        providerToRemoveKey = nil
+                    }
+                } else {
+                    Task {
+                        await model.removeAPIKey()
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                providerToRemoveKey = nil
+            }
+        }
+        .confirmationDialog(
+            "Clear all operational analytics data?",
+            isPresented: $model.isClearAnalyticsDialogPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Analytics", role: .destructive) {
                 Task {
-                    await model.removeAPIKey()
+                    await model.clearAnalytics()
                 }
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently remove all local latency, token count, and routing telemetry records. This action cannot be undone.")
         }
         .task {
             await model.refresh()
+            if let config = model.providerStates[.freeLLMAPI]?.config {
+                freeLLMAPIBaseURL = config.customBaseURL ?? config.effectiveBaseURL.absoluteString
+            }
         }
     }
 
-    // MARK: - Sections
+    // MARK: - Header & Navigation
 
-    private var headerSection: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-            Text(model.title)
-                .font(.system(size: 28, weight: .heavy, design: .default))
-                .tracking(6.0)
-                .foregroundStyle(DoomTheme.metal)
+    private var controlCenterHeader: some View {
+        VStack(spacing: DoomTheme.Spacing.s) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: DoomTheme.Spacing.xs) {
+                        Text(model.title)
+                            .font(.system(size: 22, weight: .heavy))
+                            .tracking(4.0)
+                            .foregroundStyle(DoomTheme.metal)
 
-            HStack(spacing: DoomTheme.Spacing.xs) {
-                Text(model.versionText)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                        Text("·")
+                            .foregroundStyle(DoomTheme.steel)
 
-                Text("·")
-                    .foregroundStyle(DoomTheme.steel)
+                        Text("AI CONTROL CENTER")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .tracking(2.0)
+                            .foregroundStyle(DoomTheme.accentText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(DoomTheme.accent.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
 
-                statusBadge
+                    HStack(spacing: DoomTheme.Spacing.xs) {
+                        Text(model.versionText)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textTertiary)
+
+                        Text("·")
+                            .foregroundStyle(DoomTheme.steel)
+
+                        statusBadge
+                    }
+                }
+
+                Spacer()
             }
+            .padding(.horizontal, DoomTheme.Spacing.l)
+            .padding(.top, DoomTheme.Spacing.m)
+
+            // Section Navigation Bar
+            HStack(spacing: DoomTheme.Spacing.xxs) {
+                ForEach(MainWindowModel.ControlCenterSection.allCases) { section in
+                    Button(action: {
+                        model.setControlCenterSection(section)
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: section.iconName)
+                                .font(.system(size: 11, weight: .medium))
+                            Text(section.rawValue)
+                                .font(.system(size: 12, weight: model.selectedSection == section ? .semibold : .regular))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(model.selectedSection == section ? DoomTheme.control : Color.clear)
+                        .foregroundStyle(model.selectedSection == section ? DoomTheme.textPrimary : DoomTheme.textSecondary)
+                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, DoomTheme.Spacing.l)
+            .padding(.bottom, DoomTheme.Spacing.xs)
         }
+        .background(DoomTheme.surface.opacity(0.4))
     }
 
     private var statusBadge: some View {
         HStack(spacing: 4) {
             Circle()
                 .fill(statusColor)
-                .frame(width: 8, height: 8)
+                .frame(width: 7, height: 7)
 
             Text(model.statusText)
-                .font(.caption)
+                .font(.caption2)
                 .foregroundStyle(statusTextColor)
         }
         .accessibilityElement(children: .combine)
@@ -120,74 +214,857 @@ public struct MainWindowView: View {
         }
     }
 
-    // MARK: - Setup Checklist
+    // MARK: - 1. OVERVIEW SECTION
 
-    private var setupChecklistSection: some View {
-        cardContainer {
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Setup Checklist")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+    private var overviewSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Top KPI Cards
+            HStack(spacing: DoomTheme.Spacing.m) {
+                let configuredCount = ProviderID.allCases.filter { model.providerStates[$0]?.hasKey == true }.count
+                overviewKpiCard(
+                    title: "Configured Providers",
+                    value: "\(configuredCount) / \(ProviderID.allCases.count)",
+                    subtitle: "Keys stored in Keychain",
+                    icon: "key.fill",
+                    accentColor: DoomTheme.accentText
+                )
 
-                if model.isSetupComplete {
-                    HStack(spacing: DoomTheme.Spacing.xs) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(DoomTheme.accentText)
-                        Text("Setup complete")
-                            .font(.body)
-                            .foregroundStyle(DoomTheme.accentText)
-                    }
-                    .padding(.vertical, DoomTheme.Spacing.xxs)
-                } else {
-                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                        // Accessibility row
-                        checklistRow(
-                            icon: "hand.raised.fill",
-                            title: "Accessibility",
-                            statusWord: model.isAccessibilityGranted ? "Granted" : "Not granted",
-                            isOk: model.isAccessibilityGranted
-                        ) {
-                            if !model.isAccessibilityGranted {
-                                HStack(spacing: DoomTheme.Spacing.xs) {
-                                    Button("Grant Access…") {
-                                        model.requestAccessibility()
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                    .tint(DoomTheme.accent)
+                overviewKpiCard(
+                    title: "Active Primary",
+                    value: model.activeProviderID.displayName,
+                    subtitle: "Receives new requests first",
+                    icon: "sparkles",
+                    accentColor: DoomTheme.accentText
+                )
 
-                                    Button("Open System Settings") {
-                                        model.openAccessibilitySettings()
-                                    }
-                                    .buttonStyle(.bordered)
+                overviewKpiCard(
+                    title: "Failover Engine",
+                    value: model.isFailoverEnabled ? "Active" : "Disabled",
+                    subtitle: model.isFailoverEnabled ? "Auto-failover enabled" : "Halts on first failure",
+                    icon: "arrow.triangle.branch",
+                    accentColor: model.isFailoverEnabled ? DoomTheme.accentText : DoomTheme.warning
+                )
+            }
+
+            // Active Priority Chain Card
+            cardContainer {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                    Text("ACTIVE ROUTING SEQUENCE")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomTheme.textTertiary)
+
+                    HStack(spacing: DoomTheme.Spacing.s) {
+                        ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
+                            let isPrimary = (index == 0)
+                            let isEnabled = model.providerStates[provider]?.config.isEnabled ?? false
+
+                            HStack(spacing: 6) {
+                                Text("\(index + 1)")
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isPrimary ? DoomTheme.primaryButtonText : DoomTheme.textPrimary)
+                                    .frame(width: 16, height: 16)
+                                    .background(isPrimary ? DoomTheme.accent : DoomTheme.control)
+                                    .clipShape(Circle())
+
+                                Text(provider.displayName)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(isEnabled ? DoomTheme.textPrimary : DoomTheme.textTertiary)
+
+                                if !isEnabled {
+                                    Text("OFF")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(DoomTheme.warning)
                                 }
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(DoomTheme.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+
+                            if index < model.providerPriority.count - 1 {
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(DoomTheme.steel)
+                            }
+                        }
+                        Spacer()
+                    }
+                }
+            }
+
+            // Real-Time Provider Health Matrix
+            cardContainer {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                    Text("PROVIDER HEALTH & CONNECTIVITY")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomTheme.textTertiary)
+
+                    VStack(spacing: DoomTheme.Spacing.s) {
+                        ForEach(ProviderID.allCases, id: \.self) { provider in
+                            let state = model.providerStates[provider] ?? ProviderCardState(config: .defaultConfiguration(for: provider))
+                            HStack(spacing: DoomTheme.Spacing.m) {
+                                Image(systemName: providerIconName(for: provider))
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(provider == model.activeProviderID ? DoomTheme.accentText : DoomTheme.textSecondary)
+                                    .frame(width: 20)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(provider.displayName)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(DoomTheme.textPrimary)
+
+                                        if provider == model.activeProviderID {
+                                            Text("PRIMARY")
+                                                .font(.system(size: 9, weight: .bold))
+                                                .padding(.horizontal, 4)
+                                                .padding(.vertical, 1)
+                                                .background(DoomTheme.accent.opacity(0.2))
+                                                .foregroundStyle(DoomTheme.accentText)
+                                                .clipShape(Capsule())
+                                        }
+                                    }
+
+                                    Text("Selected: \(state.config.selectedModel)")
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(DoomTheme.textTertiary)
+                                }
+
+                                Spacer()
+
+                                if let latency = state.config.lastLatencySeconds {
+                                    Text("\(String(format: "%.2f", latency))s")
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(DoomTheme.textTertiary)
+                                }
+
+                                HStack(spacing: 4) {
+                                    Circle()
+                                        .fill(connectionStatusColor(state.connectionStatus))
+                                        .frame(width: 6, height: 6)
+                                    Text(state.connectionStatus.displayName)
+                                        .font(.caption2)
+                                        .foregroundStyle(connectionStatusTextColor(state.connectionStatus))
+                                }
+                            }
+                            .padding(.vertical, 4)
+                            if provider != ProviderID.allCases.last {
+                                Divider().background(DoomTheme.steel.opacity(0.2))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quick Telemetry Summary
+            if let summary = model.analyticsSummary, summary.totalRequests > 0 {
+                cardContainer {
+                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                        HStack {
+                            Text("TELEMETRY SNAPSHOT")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DoomTheme.textTertiary)
+                            Spacer()
+                            Button("View Detailed Performance →") {
+                                model.setControlCenterSection(.performance)
+                            }
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .foregroundStyle(DoomTheme.accentText)
                         }
 
-                        Divider().background(DoomTheme.steel.opacity(0.4))
+                        HStack(spacing: DoomTheme.Spacing.l) {
+                            statItem(title: "Total Requests", value: "\(summary.totalRequests)")
+                            if let rate = summary.successRate {
+                                statItem(title: "Success Rate", value: "\(String(format: "%.1f", rate * 100))%")
+                            }
+                            if let lat = summary.averageLatencySeconds {
+                                statItem(title: "Avg Latency", value: "\(String(format: "%.2f", lat))s")
+                            }
+                            statItem(title: "Failover Events", value: "\(summary.failoverCount)")
+                        }
+                    }
+                }
+            }
+        }
+    }
 
-                        // Gemini API key row
-                        checklistRow(
-                            icon: "key.fill",
-                            title: "Gemini API key",
-                            statusWord: model.hasAPIKey ? "Saved in Keychain" : "Not set",
-                            isOk: model.hasAPIKey
+    private func overviewKpiCard(title: String, value: String, subtitle: String, icon: String, accentColor: Color) -> some View {
+        cardContainer {
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+                HStack {
+                    Image(systemName: icon)
+                        .foregroundStyle(accentColor)
+                    Spacer()
+                }
+                Text(value)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(DoomTheme.textPrimary)
+                    .lineLimit(1)
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(DoomTheme.textSecondary)
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(DoomTheme.textTertiary)
+            }
+        }
+    }
+
+    private func statItem(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .foregroundStyle(DoomTheme.textPrimary)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(DoomTheme.textSecondary)
+        }
+    }
+
+    // MARK: - 2. PROVIDERS SECTION
+
+    private var providersSection: some View {
+        cardContainer {
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Configured AI Providers")
+                            .font(.headline)
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Manage API keys, custom endpoints, and active models across all providers.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+
+                    Spacer()
+                }
+
+                // Individual Provider Cards in Priority Order
+                ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
+                    Divider().background(DoomTheme.steel.opacity(0.4))
+                    providerCard(for: provider, priorityRank: index)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func providerCard(for provider: ProviderID, priorityRank: Int) -> some View {
+        let state = model.providerStates[provider] ?? ProviderCardState(config: ProviderConfiguration.defaultConfiguration(for: provider))
+        let isActive = (provider == model.activeProviderID)
+        let isReplacing = replacingKeyProviders.contains(provider)
+
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+            providerHeaderView(provider: provider, state: state, isActive: isActive, priorityRank: priorityRank)
+
+            if !state.config.isEnabled {
+                Text("\(provider.displayName) is disabled and will be skipped during request routing.")
+                    .font(.footnote)
+                    .foregroundStyle(DoomTheme.textTertiary)
+            } else {
+                if state.config.consecutiveFailures > 0 || state.config.lastLatencySeconds != nil {
+                    HStack(spacing: DoomTheme.Spacing.s) {
+                        if state.config.consecutiveFailures > 0 {
+                            Text("⚠️ \(state.config.consecutiveFailures) consecutive failure\(state.config.consecutiveFailures == 1 ? "" : "s")")
+                                .font(.caption2)
+                                .foregroundStyle(DoomTheme.warning)
+                        }
+                        if let latency = state.config.lastLatencySeconds {
+                            Text("Last response: \(String(format: "%.2f", latency))s")
+                                .font(.caption2)
+                                .foregroundStyle(DoomTheme.textTertiary)
+                        }
+                        if let lastErr = state.config.lastErrorCategory {
+                            Text("(\(lastErr))")
+                                .font(.caption2)
+                                .foregroundStyle(DoomTheme.textTertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+
+                if provider == .freeLLMAPI {
+                    providerBaseURLView(provider: provider)
+                }
+                providerAPIKeyView(provider: provider, state: state, isReplacing: isReplacing)
+                providerModelView(provider: provider, state: state)
+            }
+        }
+        .padding(DoomTheme.Spacing.s)
+        .background(DoomTheme.surface.opacity(0.6))
+        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+    }
+
+    @ViewBuilder
+    private func providerHeaderView(provider: ProviderID, state: ProviderCardState, isActive: Bool, priorityRank: Int) -> some View {
+        HStack(spacing: DoomTheme.Spacing.xs) {
+            Image(systemName: providerIconName(for: provider))
+                .foregroundStyle(isActive ? DoomTheme.accentText : DoomTheme.textSecondary)
+                .frame(width: 16)
+
+            Text(provider.displayName)
+                .font(.headline)
+                .foregroundStyle(DoomTheme.textPrimary)
+
+            Text(priorityRankBadgeText(priorityRank))
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(priorityRankBadgeBackground(priorityRank))
+                .foregroundStyle(priorityRankBadgeForeground(priorityRank))
+                .clipShape(Capsule())
+
+            HStack(spacing: 2) {
+                Button(action: { model.moveProviderUp(provider) }) {
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(priorityRank > 0 ? DoomTheme.textSecondary : DoomTheme.textTertiary.opacity(0.3))
+                }
+                .buttonStyle(.plain)
+                .disabled(priorityRank == 0)
+                .accessibilityLabel("Move \(provider.displayName) up in priority")
+
+                Button(action: { model.moveProviderDown(provider) }) {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(priorityRank < model.providerPriority.count - 1 ? DoomTheme.textSecondary : DoomTheme.textTertiary.opacity(0.3))
+                }
+                .buttonStyle(.plain)
+                .disabled(priorityRank >= model.providerPriority.count - 1)
+                .accessibilityLabel("Move \(provider.displayName) down in priority")
+            }
+            .padding(.leading, 4)
+
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(connectionStatusColor(state.connectionStatus))
+                    .frame(width: 6, height: 6)
+                Text(state.connectionStatus.displayName)
+                    .font(.caption2)
+                    .foregroundStyle(connectionStatusTextColor(state.connectionStatus))
+            }
+            .padding(.leading, 4)
+
+            Spacer()
+
+            Toggle("", isOn: Binding(
+                get: { state.config.isEnabled },
+                set: { model.setProviderEnabled($0, for: provider) }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+    }
+
+    private func priorityRankBadgeText(_ rank: Int) -> String {
+        switch rank {
+        case 0: return "1ST CHOICE (PRIMARY)"
+        case 1: return "FALLBACK 1"
+        case 2: return "FALLBACK 2"
+        default: return "FALLBACK \(rank)"
+        }
+    }
+
+    private func priorityRankBadgeBackground(_ rank: Int) -> Color {
+        switch rank {
+        case 0: return DoomTheme.accent.opacity(0.2)
+        default: return DoomTheme.control.opacity(0.6)
+        }
+    }
+
+    private func priorityRankBadgeForeground(_ rank: Int) -> Color {
+        switch rank {
+        case 0: return DoomTheme.accentText
+        default: return DoomTheme.textSecondary
+        }
+    }
+
+    @ViewBuilder
+    private func providerBaseURLView(provider: ProviderID) -> some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xxs) {
+            Text("Base URL")
+                .font(.subheadline)
+                .foregroundStyle(DoomTheme.textSecondary)
+
+            HStack {
+                TextField(
+                    ProviderID.freeLLMAPI.defaultBaseURL.absoluteString,
+                    text: $freeLLMAPIBaseURL
+                )
+                .textFieldStyle(.roundedBorder)
+                .onSubmit {
+                    model.setCustomBaseURL(freeLLMAPIBaseURL, for: .freeLLMAPI)
+                }
+
+                Button("Save") {
+                    model.setCustomBaseURL(freeLLMAPIBaseURL, for: .freeLLMAPI)
+                }
+                .buttonStyle(.bordered)
+
+                if freeLLMAPIBaseURL != ProviderID.freeLLMAPI.defaultBaseURL.absoluteString {
+                    Button("Reset") {
+                        freeLLMAPIBaseURL = ProviderID.freeLLMAPI.defaultBaseURL.absoluteString
+                        model.setCustomBaseURL("", for: .freeLLMAPI)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+
+            Text("Default: http://localhost:3001/v1 (compatible with OpenAI-compatible proxies, Ollama, LocalAI)")
+                .font(.footnote)
+                .foregroundStyle(DoomTheme.textTertiary)
+        }
+    }
+
+    @ViewBuilder
+    private func providerAPIKeyView(provider: ProviderID, state: ProviderCardState, isReplacing: Bool) -> some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xxs) {
+            Text("API Key")
+                .font(.subheadline)
+                .foregroundStyle(DoomTheme.textSecondary)
+
+            if state.hasKey && !isReplacing {
+                HStack {
+                    Text("Saved in Keychain")
+                        .font(.body)
+                        .foregroundStyle(DoomTheme.accentText)
+
+                    Spacer()
+
+                    Button(state.isTestingConnection ? "Testing…" : "Test Connection") {
+                        Task {
+                            await model.testConnection(for: provider)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(state.isTestingConnection)
+
+                    Button("Replace…") {
+                        replacingKeyProviders.insert(provider)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button("Remove") {
+                        providerToRemoveKey = provider
+                        model.isRemoveKeyAlertPresented = true
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                if state.isTestingConnection {
+                    HStack(spacing: DoomTheme.Spacing.xs) {
+                        ProgressView()
+                            .scaleEffect(0.7)
+                        Text("Verifying connection to \(provider.displayName)…")
+                            .font(.caption)
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+                } else if let result = state.statusMessage {
+                    Text(result)
+                        .font(.caption)
+                        .foregroundStyle(state.connectionStatus.isConnected ? DoomTheme.accentText : DoomTheme.error)
+                }
+            } else {
+                HStack {
+                    SecureField(
+                        provider == .freeLLMAPI ? "API Key (optional for local gateway)" : "Paste your \(provider.displayName) API key",
+                        text: Binding(
+                            get: { keyInputs[provider] ?? "" },
+                            set: { keyInputs[provider] = $0 }
                         )
+                    )
+                    .textFieldStyle(.roundedBorder)
 
-                        Divider().background(DoomTheme.steel.opacity(0.4))
+                    Button("Save") {
+                        let key = keyInputs[provider] ?? ""
+                        Task {
+                            await model.saveAPIKey(key, for: provider)
+                            replacingKeyProviders.remove(provider)
+                            keyInputs[provider] = ""
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(DoomTheme.accent)
+                    .disabled(model.isSavingKey)
 
-                        // Privacy notice row
-                        checklistRow(
-                            icon: "doc.text.fill",
-                            title: "Privacy notice",
-                            statusWord: model.isPrivacyReviewed ? "Reviewed" : "Not reviewed",
-                            isOk: model.isPrivacyReviewed
-                        ) {
-                            if !model.isPrivacyReviewed {
-                                Button("Review…") {
-                                    model.isPrivacySheetPresented = true
+                    if isReplacing {
+                        Button("Cancel") {
+                            replacingKeyProviders.remove(provider)
+                            keyInputs[provider] = ""
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+
+                if let error = state.statusMessage {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(DoomTheme.error)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func providerModelView(provider: ProviderID, state: ProviderCardState) -> some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xxs) {
+            HStack {
+                Text("Model Selection")
+                    .font(.subheadline)
+                    .foregroundStyle(DoomTheme.textSecondary)
+
+                Spacer()
+
+                if state.isLoadingModels {
+                    ProgressView()
+                        .scaleEffect(0.6)
+                } else {
+                    Button("Refresh Models") {
+                        Task {
+                            await model.fetchModels(for: provider)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption2)
+                    .foregroundStyle(DoomTheme.accentText)
+                }
+            }
+
+            if !state.availableModels.isEmpty {
+                Picker("Model", selection: Binding(
+                    get: { state.config.selectedModel },
+                    set: { model.setSelectedModel($0, for: provider) }
+                )) {
+                    ForEach(state.availableModels) { m in
+                        Text(m.displayName).tag(m.id)
+                    }
+                }
+                .pickerStyle(.menu)
+            } else {
+                Text("Selected: \(state.config.selectedModel)")
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundStyle(DoomTheme.textPrimary)
+            }
+        }
+    }
+
+    // MARK: - 3. MODEL LIBRARY SECTION
+
+    private var modelLibrarySection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            cardContainer {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                    Text("Model Catalogue & Capabilities")
+                        .font(.headline)
+                        .foregroundStyle(DoomTheme.textPrimary)
+
+                    Text("Browse models across Gemini, Groq, and FreeLLMAPI. Inspect context windows, capabilities, and select active models.")
+                        .font(.footnote)
+                        .foregroundStyle(DoomTheme.textTertiary)
+
+                    // Search & Filters
+                    HStack(spacing: DoomTheme.Spacing.s) {
+                        HStack {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(DoomTheme.textTertiary)
+                            TextField("Search models by name or identifier...", text: $model.modelSearchText)
+                                .textFieldStyle(.plain)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(DoomTheme.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+
+                        // Provider Filter Segment
+                        Picker("Provider", selection: $model.modelProviderFilter) {
+                            Text("All").tag(ProviderID?.none)
+                            ForEach(ProviderID.allCases, id: \.self) { p in
+                                Text(p.displayName).tag(ProviderID?.some(p))
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: 260)
+                    }
+                }
+            }
+
+            // Models List
+            let models = model.filteredModels
+            if models.isEmpty {
+                cardContainer {
+                    VStack(spacing: DoomTheme.Spacing.s) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 28))
+                            .foregroundStyle(DoomTheme.steel)
+                        Text(model.modelSearchText.isEmpty ? "No models loaded yet. Open Providers tab to refresh models." : "No models match your search.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, DoomTheme.Spacing.l)
+                }
+            } else {
+                VStack(spacing: DoomTheme.Spacing.xs) {
+                    ForEach(models, id: \.model.id) { item in
+                        modelRowView(providerID: item.providerID, modelItem: item.model)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func modelRowView(providerID: ProviderID, modelItem: ProviderModel) -> some View {
+        let isSelected = (model.providerStates[providerID]?.config.selectedModel == modelItem.id)
+
+        cardContainer {
+            HStack(spacing: DoomTheme.Spacing.m) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(modelItem.displayName)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(DoomTheme.textPrimary)
+
+                        Text(providerID.displayName)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(DoomTheme.control)
+                            .foregroundStyle(DoomTheme.textSecondary)
+                            .clipShape(Capsule())
+
+                        if isSelected {
+                            Text("ACTIVE")
+                                .font(.system(size: 9, weight: .bold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(DoomTheme.accent.opacity(0.2))
+                                .foregroundStyle(DoomTheme.accentText)
+                                .clipShape(Capsule())
+                        }
+                    }
+
+                    Text(modelItem.id)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(DoomTheme.textTertiary)
+
+                    // Capabilities tags
+                    HStack(spacing: 4) {
+                        if let ctx = modelItem.contextWindow {
+                            let kTokens = ctx >= 1000 ? "\(ctx / 1000)k" : "\(ctx)"
+                            capabilityTag("Context: \(kTokens)", color: DoomTheme.steel)
+                        }
+                        if let caps = modelItem.capabilities {
+                            ForEach(caps, id: \.self) { cap in
+                                capabilityTag(cap, color: DoomTheme.accent.opacity(0.7))
+                            }
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+
+                Spacer()
+
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(DoomTheme.accentText)
+                } else {
+                    Button("Select") {
+                        model.selectModel(modelItem.id, for: providerID)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private func capabilityTag(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 9, weight: .medium))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(color.opacity(0.2))
+            .foregroundStyle(DoomTheme.textSecondary)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+    }
+
+    // MARK: - 4. ROUTING SECTION
+
+    private var routingSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Priority Reordering & Failover Engine Settings
+            cardContainer {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Provider Priority & Failover Chain")
+                                .font(.headline)
+                                .foregroundStyle(DoomTheme.textPrimary)
+                            Text("Requests always start at your 1st Choice provider and automatically fall back down the sequence on errors.")
+                                .font(.footnote)
+                                .foregroundStyle(DoomTheme.textTertiary)
+                        }
+                        Spacer()
+
+                        Toggle("Failover", isOn: Binding(
+                            get: { model.isFailoverEnabled },
+                            set: { model.setFailoverEnabled($0) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+
+                    Divider().background(DoomTheme.steel.opacity(0.3))
+
+                    // Reorder List
+                    VStack(spacing: DoomTheme.Spacing.xs) {
+                        ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
+                            let isPrimary = (index == 0)
+                            let isEnabled = model.providerStates[provider]?.config.isEnabled ?? false
+
+                            HStack(spacing: DoomTheme.Spacing.s) {
+                                Text("\(index + 1)")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isPrimary ? DoomTheme.primaryButtonText : DoomTheme.textPrimary)
+                                    .frame(width: 20, height: 20)
+                                    .background(isPrimary ? DoomTheme.accent : DoomTheme.control)
+                                    .clipShape(Circle())
+
+                                VStack(alignment: .leading, spacing: 1) {
+                                    HStack(spacing: 6) {
+                                        Text(provider.displayName)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(DoomTheme.textPrimary)
+
+                                        Text(priorityRankBadgeText(index))
+                                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                            .padding(.horizontal, 4)
+                                            .padding(.vertical, 1)
+                                            .background(priorityRankBadgeBackground(index))
+                                            .foregroundStyle(priorityRankBadgeForeground(index))
+                                            .clipShape(Capsule())
+                                    }
+
+                                    let modelName = model.providerStates[provider]?.config.selectedModel ?? "Default"
+                                    Text("Model: \(modelName)")
+                                        .font(.caption2)
+                                        .foregroundStyle(DoomTheme.textTertiary)
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .tint(DoomTheme.accent)
+
+                                Spacer()
+
+                                HStack(spacing: 4) {
+                                    Button(action: { model.moveProviderUp(provider) }) {
+                                        Image(systemName: "arrow.up")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .padding(6)
+                                            .background(DoomTheme.control)
+                                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(index == 0)
+
+                                    Button(action: { model.moveProviderDown(provider) }) {
+                                        Image(systemName: "arrow.down")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .padding(6)
+                                            .background(DoomTheme.control)
+                                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(index >= model.providerPriority.count - 1)
+                                }
+
+                                Toggle("", isOn: Binding(
+                                    get: { isEnabled },
+                                    set: { model.setProviderEnabled($0, for: provider) }
+                                ))
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+            }
+
+            // Real Execution History
+            cardContainer {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                    HStack {
+                        Text("RECENT ROUTING EXECUTION HISTORY")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textTertiary)
+
+                        Spacer()
+
+                        Button("Refresh") {
+                            Task { await model.refreshAnalytics() }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption2)
+                        .foregroundStyle(DoomTheme.accentText)
+                    }
+
+                    if model.recentRoutingEvents.isEmpty {
+                        Text("No routing events recorded yet. Requests made via the global shortcut will be logged here.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                            .padding(.vertical, DoomTheme.Spacing.s)
+                    } else {
+                        VStack(spacing: DoomTheme.Spacing.xs) {
+                            ForEach(model.recentRoutingEvents.prefix(15)) { event in
+                                HStack(spacing: DoomTheme.Spacing.s) {
+                                    // Status icon
+                                    Image(systemName: event.isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                        .foregroundStyle(event.isSuccess ? DoomTheme.accentText : DoomTheme.error)
+                                        .font(.system(size: 12))
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            if let winner = event.winningProvider {
+                                                Text(winner.displayName)
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundStyle(DoomTheme.textPrimary)
+                                            } else {
+                                                Text("All Providers Failed")
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundStyle(DoomTheme.error)
+                                            }
+
+                                            if event.didFailover {
+                                                Text("FAILOVER")
+                                                    .font(.system(size: 9, weight: .bold))
+                                                    .padding(.horizontal, 4)
+                                                    .padding(.vertical, 1)
+                                                    .background(DoomTheme.warning.opacity(0.2))
+                                                    .foregroundStyle(DoomTheme.warning)
+                                                    .clipShape(Capsule())
+                                            }
+                                        }
+
+                                        let attempts = event.attemptedProviders.map(\.displayName).joined(separator: " → ")
+                                        Text("Attempted: \(attempts)")
+                                            .font(.system(.caption2, design: .monospaced))
+                                            .foregroundStyle(DoomTheme.textTertiary)
+                                    }
+
+                                    Spacer()
+
+                                    Text("\(String(format: "%.2f", event.durationSeconds))s")
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(DoomTheme.textSecondary)
+
+                                    let formatter = DateFormatter()
+                                    let _ = formatter.timeStyle = .medium
+                                    Text(formatter.string(from: event.timestamp))
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(DoomTheme.textTertiary)
+                                }
+                                .padding(.vertical, 3)
+                                Divider().background(DoomTheme.steel.opacity(0.2))
                             }
                         }
                     }
@@ -196,17 +1073,474 @@ public struct MainWindowView: View {
         }
     }
 
-    private func checklistRow<Actions: View>(
+    // MARK: - 5. PERFORMANCE SECTION
+
+    private var performanceSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Time Filter Bar & Clear Button
+            HStack {
+                Picker("Time Window", selection: Binding(
+                    get: { model.analyticsTimeFilter },
+                    set: { newFilter in
+                        Task { await model.setAnalyticsTimeFilter(newFilter) }
+                    }
+                )) {
+                    ForEach(AnalyticsTimeFilter.allCases, id: \.self) { filter in
+                        Text(filter.displayName).tag(filter)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 360)
+
+                Spacer()
+
+                Button(role: .destructive, action: {
+                    model.isClearAnalyticsDialogPresented = true
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "trash")
+                        Text("Clear Analytics")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            // Stat Cards Grid
+            let summary = model.analyticsSummary ?? AnalyticsSummary.compute(from: [], filter: model.analyticsTimeFilter)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: DoomTheme.Spacing.m) {
+                kpiMetricCard(
+                    title: "Total Requests",
+                    value: "\(summary.totalRequests)",
+                    icon: "arrow.up.arrow.down",
+                    color: DoomTheme.textPrimary
+                )
+
+                let successText = summary.successRate.map { "\(String(format: "%.1f", $0 * 100))%" } ?? "N/A"
+                kpiMetricCard(
+                    title: "Success Rate",
+                    value: successText,
+                    icon: "checkmark.circle",
+                    color: summary.successRate != nil ? DoomTheme.accentText : DoomTheme.textTertiary
+                )
+
+                let latencyText = summary.averageLatencySeconds.map { "\(String(format: "%.2f", $0))s" } ?? "—"
+                kpiMetricCard(
+                    title: "Average Latency",
+                    value: latencyText,
+                    icon: "clock",
+                    color: DoomTheme.textPrimary
+                )
+
+                let ttftText = summary.averageTimeToFirstTokenSeconds.map { "\(String(format: "%.2f", $0))s" } ?? "—"
+                kpiMetricCard(
+                    title: "Avg Time-to-First-Token",
+                    value: ttftText,
+                    icon: "bolt.horizontal",
+                    color: DoomTheme.textPrimary
+                )
+
+                let tokensText = summary.totalTokensUsed.map { "\($0)" } ?? "—"
+                kpiMetricCard(
+                    title: "Total Tokens Recorded",
+                    value: tokensText,
+                    icon: "number",
+                    color: DoomTheme.textPrimary
+                )
+
+                let failoverText = summary.failoverRate.map { "\(String(format: "%.1f", $0 * 100))%" } ?? "0%"
+                kpiMetricCard(
+                    title: "Failover Rate",
+                    value: failoverText,
+                    icon: "arrow.triangle.branch",
+                    color: summary.failoverCount > 0 ? DoomTheme.warning : DoomTheme.textSecondary
+                )
+            }
+
+            // Provider Traffic Distribution
+            cardContainer {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                    Text("TRAFFIC DISTRIBUTION BY PROVIDER")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomTheme.textTertiary)
+
+                    if summary.totalRequests == 0 {
+                        Text("No telemetry data for the selected time window.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    } else {
+                        VStack(spacing: DoomTheme.Spacing.s) {
+                            ForEach(ProviderID.allCases, id: \.self) { p in
+                                let count = summary.providerDistribution[p] ?? 0
+                                let pct = summary.totalRequests > 0 ? (Double(count) / Double(summary.totalRequests)) : 0.0
+
+                                HStack(spacing: DoomTheme.Spacing.s) {
+                                    Text(p.displayName)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(DoomTheme.textPrimary)
+                                        .frame(width: 100, alignment: .leading)
+
+                                    GeometryReader { geo in
+                                        ZStack(alignment: .leading) {
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .fill(DoomTheme.control)
+                                                .frame(height: 8)
+
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .fill(DoomTheme.accent)
+                                                .frame(width: max(0, geo.size.width * CGFloat(pct)), height: 8)
+                                        }
+                                    }
+                                    .frame(height: 8)
+
+                                    Text("\(count) (\(Int(pct * 100))%)")
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(DoomTheme.textSecondary)
+                                        .frame(width: 80, alignment: .trailing)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Privacy Assurance Card
+            cardContainer {
+                HStack(spacing: DoomTheme.Spacing.s) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(DoomTheme.accentText)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("STRICT OPERATIONAL PRIVACY GUARANTEE")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textPrimary)
+
+                        Text("DOOM records strictly operational timestamps, provider IDs, latencies, and token counts. User query text, generated answers, conversation context, window metadata, and API keys are NEVER logged or saved.")
+                            .font(.caption2)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func kpiMetricCard(title: String, value: String, icon: String, color: Color) -> some View {
+        cardContainer {
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+                HStack {
+                    Image(systemName: icon)
+                        .foregroundStyle(DoomTheme.textTertiary)
+                        .font(.system(size: 12))
+                    Spacer()
+                }
+
+                Text(value)
+                    .font(.system(size: 20, weight: .bold, design: .monospaced))
+                    .foregroundStyle(color)
+
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(DoomTheme.textSecondary)
+            }
+        }
+    }
+
+    // MARK: - 6. DIAGNOSTICS SECTION
+
+    private var diagnosticsSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Actions Row
+            HStack {
+                Text("System Diagnostics & Health Check")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Spacer()
+
+                Button(action: {
+                    Task { await model.runDiagnostics() }
+                }) {
+                    HStack(spacing: 4) {
+                        if model.isRunningDiagnostics {
+                            ProgressView()
+                                .scaleEffect(0.6)
+                        } else {
+                            Image(systemName: "stethoscope")
+                        }
+                        Text("Run Diagnostics")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(DoomTheme.accent)
+                .disabled(model.isRunningDiagnostics)
+
+                Button(action: {
+                    model.prepareExportDiagnostics()
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.up")
+                        Text("Export Redacted Report")
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+
+            // Diagnostics Overview Card
+            if let report = model.diagnosticsReport {
+                cardContainer {
+                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                        Text("ENVIRONMENT & RUNTIME")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textTertiary)
+
+                        HStack(spacing: DoomTheme.Spacing.l) {
+                            diagnosticsLine(label: "DOOM Version", value: "\(report.appVersion) (Build \(report.appBuild))")
+                            diagnosticsLine(label: "macOS", value: report.operatingSystemVersion)
+                            diagnosticsLine(label: "Bundle ID", value: report.bundleIdentifier)
+                        }
+
+                        Divider().background(DoomTheme.steel.opacity(0.3))
+
+                        Text("ROUTING ENGINE")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textTertiary)
+
+                        HStack(spacing: DoomTheme.Spacing.l) {
+                            diagnosticsLine(label: "Primary Provider", value: report.activeProvider.displayName)
+                            diagnosticsLine(label: "Failover Engine", value: report.isFailoverEnabled ? "ENABLED" : "DISABLED")
+                            diagnosticsLine(label: "Total Tracked", value: "\(report.totalRequestsTracked)")
+                        }
+                    }
+                }
+
+                // Recent Issues Card
+                cardContainer {
+                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                        Text("DIAGNOSTIC ISSUES LOG")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textTertiary)
+
+                        if report.recentIssues.isEmpty {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(DoomTheme.accentText)
+                                Text("All provider endpoints and routing mechanisms healthy. Zero active failure states.")
+                                    .font(.footnote)
+                                    .foregroundStyle(DoomTheme.textSecondary)
+                            }
+                        } else {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(report.recentIssues, id: \.self) { issue in
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "exclamationmark.triangle.fill")
+                                            .foregroundStyle(DoomTheme.warning)
+                                        Text(issue)
+                                            .font(.system(.caption, design: .monospaced))
+                                            .foregroundStyle(DoomTheme.textPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                cardContainer {
+                    VStack(spacing: DoomTheme.Spacing.s) {
+                        Image(systemName: "stethoscope")
+                            .font(.system(size: 28))
+                            .foregroundStyle(DoomTheme.steel)
+                        Text("Click \"Run Diagnostics\" above to test all provider endpoints and verify system integrity.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, DoomTheme.Spacing.l)
+                }
+            }
+        }
+    }
+
+    private func diagnosticsLine(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(DoomTheme.textTertiary)
+            Text(value)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(DoomTheme.textPrimary)
+        }
+    }
+
+    private var diagnosticsExportSheet: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            HStack {
+                Text("Redacted Diagnostics Report")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Spacer()
+
+                Button("Close") {
+                    model.isExportDiagnosticsSheetPresented = false
+                }
+                .buttonStyle(.bordered)
+            }
+
+            Text("This report is 100% sanitized. It contains system health metrics, component reachability, and configuration states. Zero prompts, answers, or credentials are included.")
+                .font(.footnote)
+                .foregroundStyle(DoomTheme.textTertiary)
+
+            ScrollView {
+                Text(model.exportedReportText)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(DoomTheme.textPrimary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(DoomTheme.Spacing.s)
+                    .background(DoomTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+            }
+            .frame(minHeight: 280)
+
+            HStack {
+                Spacer()
+                Button(action: {
+                    onCopyReport?(model.exportedReportText)
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "doc.on.doc")
+                        Text("Copy Report to Clipboard")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(DoomTheme.accent)
+            }
+        }
+        .padding(DoomTheme.Spacing.l)
+        .frame(minWidth: 540, minHeight: 440)
+        .background(DoomTheme.surfaceHigh)
+    }
+
+    // MARK: - 7. SYSTEM SETTINGS & PRIVACY (Collapsible)
+
+    private var systemSettingsSection: some View {
+        cardContainer {
+            DisclosureGroup(
+                isExpanded: $isSystemSettingsExpanded,
+                content: {
+                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
+                        Divider().background(DoomTheme.steel.opacity(0.3))
+
+                        // Setup Checklist
+                        setupChecklistSection
+
+                        // Shortcuts
+                        shortcutsSection
+
+                        // Privacy
+                        privacySection
+
+                        // About DOOM
+                        aboutSection
+                    }
+                    .padding(.top, DoomTheme.Spacing.m)
+                },
+                label: {
+                    HStack {
+                        Image(systemName: "gearshape")
+                            .foregroundStyle(DoomTheme.textSecondary)
+                        Text("System Settings, Shortcuts & Privacy Mode")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Spacer()
+                    }
+                }
+            )
+        }
+    }
+
+    // MARK: - Legacy / Base Subsections
+
+    private var setupChecklistSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+            Text("Setup Checklist")
+                .font(.subheadline.bold())
+                .foregroundStyle(DoomTheme.textPrimary)
+
+            if model.isSetupComplete {
+                HStack(spacing: DoomTheme.Spacing.xs) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(DoomTheme.accentText)
+                    Text("Setup complete")
+                        .font(.body)
+                        .foregroundStyle(DoomTheme.accentText)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+                    checklistRow(
+                        icon: "hand.raised.fill",
+                        title: "Accessibility",
+                        statusWord: model.isAccessibilityGranted ? "Granted" : "Not granted",
+                        isOk: model.isAccessibilityGranted
+                    ) {
+                        if !model.isAccessibilityGranted {
+                            HStack(spacing: DoomTheme.Spacing.xs) {
+                                Button("Grant Access…") {
+                                    model.requestAccessibility()
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(DoomTheme.accent)
+
+                                Button("Open Settings") {
+                                    model.openAccessibilitySettings()
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+
+                    checklistRow(
+                        icon: "key.fill",
+                        title: "AI Provider API Key",
+                        statusWord: model.hasAPIKey ? "Configured" : "Missing",
+                        isOk: model.hasAPIKey
+                    ) {
+                        if !model.hasAPIKey {
+                            Button("Configure in Providers tab") {
+                                model.setControlCenterSection(.providers)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+
+                    checklistRow(
+                        icon: "lock.shield.fill",
+                        title: "Privacy notice",
+                        statusWord: model.isPrivacyReviewed ? "Reviewed" : "Not reviewed",
+                        isOk: model.isPrivacyReviewed
+                    ) {
+                        Button("Review Notice…") {
+                            model.isPrivacySheetPresented = true
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+    }
+
+    private func checklistRow<Content: View>(
         icon: String,
         title: String,
         statusWord: String,
         isOk: Bool,
-        @ViewBuilder actions: () -> Actions = { EmptyView() }
+        @ViewBuilder actions: () -> Content
     ) -> some View {
-        HStack(alignment: .center) {
-            Image(systemName: icon)
+        HStack(spacing: DoomTheme.Spacing.s) {
+            Image(systemName: isOk ? "checkmark.circle.fill" : "xmark.circle")
                 .foregroundStyle(isOk ? DoomTheme.accentText : DoomTheme.warning)
-                .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -224,371 +1558,129 @@ public struct MainWindowView: View {
         }
     }
 
-    // MARK: - Gemini Section
-
-    private var geminiSection: some View {
-        cardContainer {
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Gemini")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
-
-                // API Key controls
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-                    Text("API Key")
-                        .font(.subheadline)
-                        .foregroundStyle(DoomTheme.textSecondary)
-
-                    if model.hasAPIKey && !isReplacingKey {
-                        HStack {
-                            Text("Saved in Keychain")
-                                .font(.body)
-                                .foregroundStyle(DoomTheme.accentText)
-
-                            Spacer()
-
-                            Button(model.isTestingConnection ? "Testing…" : "Test Connection") {
-                                Task {
-                                    await model.testConnection()
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(model.isTestingConnection)
-
-                            Button("Replace…") {
-                                isReplacingKey = true
-                            }
-                            .buttonStyle(.bordered)
-
-                            Button("Remove") {
-                                model.isRemoveKeyAlertPresented = true
-                            }
-                            .buttonStyle(.bordered)
-                        }
-
-                        if model.isTestingConnection {
-                            HStack(spacing: DoomTheme.Spacing.xs) {
-                                ProgressView()
-                                    .scaleEffect(0.7)
-                                Text("Verifying connection to Gemini (sends a minimal 1-token test prompt; uses 1 request)…")
-                                    .font(.caption)
-                                    .foregroundStyle(DoomTheme.textSecondary)
-                            }
-                        } else if let result = model.testConnectionResult {
-                            Text(result)
-                                .font(.caption)
-                                .foregroundStyle(model.isTestConnectionSuccess ? DoomTheme.accentText : DoomTheme.error)
-                        }
-                    } else {
-                        HStack {
-                            SecureField(
-                                "Paste your Gemini API key",
-                                text: isReplacingKey ? $replacementKeyInput : $model.apiKeyInput
-                            )
-                            .textFieldStyle(.roundedBorder)
-
-                            Button("Save") {
-                                let key = isReplacingKey ? replacementKeyInput : model.apiKeyInput
-                                Task {
-                                    await model.saveAPIKey(key)
-                                    isReplacingKey = false
-                                    replacementKeyInput = ""
-                                }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(DoomTheme.accent)
-                            .disabled(model.isSavingKey)
-
-                            if isReplacingKey {
-                                Button("Cancel") {
-                                    isReplacingKey = false
-                                    replacementKeyInput = ""
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-
-                        if let error = model.apiKeyStatusMessage {
-                            Text(error)
-                                .font(.caption)
-                                .foregroundStyle(DoomTheme.error)
-                        }
-                    }
-
-                    Text("Get a key from Google AI Studio. DOOM stores it only in your Mac's Keychain.")
-                        .font(.footnote)
-                        .foregroundStyle(DoomTheme.textTertiary)
-                }
-
-                Divider().background(DoomTheme.steel.opacity(0.4))
-
-                // Model ID controls
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-                    Text("Model")
-                        .font(.subheadline)
-                        .foregroundStyle(DoomTheme.textSecondary)
-
-                    HStack {
-                        TextField("Model ID", text: $model.modelInput)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit {
-                                model.setModel(model.modelInput)
-                            }
-
-                        if model.modelInput != ModelID.default.rawValue {
-                            Button("Reset") {
-                                model.resetModel()
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-
-                    if let err = model.modelError {
-                        Text(err)
-                            .font(.caption)
-                            .foregroundStyle(DoomTheme.error)
-                    }
-
-                    Text("Changing the model can change quality, speed and cost.")
-                        .font(.footnote)
-                        .foregroundStyle(DoomTheme.textTertiary)
-                }
-            }
-        }
-    }
-
-    // MARK: - Shortcuts Section
-
     private var shortcutsSection: some View {
-        cardContainer {
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Shortcuts")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
-
-                HStack {
-                    Text("Activation")
-                        .font(.body)
-                        .foregroundStyle(DoomTheme.textPrimary)
-
-                    Spacer()
-
-                    Text("Fn ⌃ ⌥")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(model.isAccessibilityGranted ? DoomTheme.accentText : DoomTheme.warning)
-                }
-
-                HStack {
-                    Text("Show / Hide Panel")
-                        .font(.body)
-                        .foregroundStyle(DoomTheme.textPrimary)
-
-                    Spacer()
-
-                    Text("⌃⇧H")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(DoomTheme.accentText)
-                }
-
-                Text("Control-Shift-H is reserved globally to show or hide the DOOM panel.")
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textTertiary)
-            }
-        }
-    }
-
-    // MARK: - Privacy Section
-
-    private var privacySection: some View {
-        cardContainer {
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Privacy")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
-
-                HStack {
-                    Text("DOOM sends only your selected text to Gemini when activated.")
-                        .font(.body)
-                        .foregroundStyle(DoomTheme.textSecondary)
-
-                    Spacer()
-
-                    Button("View Privacy Notice") {
-                        model.isPrivacySheetPresented = true
-                    }
-                    .buttonStyle(.bordered)
-                }
-
-                Divider().background(DoomTheme.steel.opacity(0.4))
-
-                Toggle(isOn: Binding(
-                    get: { model.copyFallbackEnabled },
-                    set: { model.setCopyFallback($0) }
-                )) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Copy Fallback")
-                            .font(.body)
-                            .foregroundStyle(DoomTheme.textPrimary)
-
-                        Text("When an app doesn't share its selection with DOOM, DOOM can press ⌘C for you, read the copied text, and put your previous clipboard back. Clipboard managers and Universal Clipboard may still see the copied text. If DOOM quits unexpectedly during the copy, your previous clipboard contents can be lost. Protected clipboard content (for example from password managers) is never touched.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
-                            .lineSpacing(2)
-                    }
-                }
-                .toggleStyle(.switch)
-
-                Divider().background(DoomTheme.steel.opacity(0.4))
-
-                Toggle(isOn: Binding(
-                    get: { model.privacyState.requested },
-                    set: { model.setPrivacyMode($0) }
-                )) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Privacy Mode")
-                            .font(.body)
-                            .foregroundStyle(DoomTheme.textPrimary)
-
-                        Text("Excludes DOOM's response overlay from window and display capture where supported by macOS. The overlay remains visible and usable locally.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
-                            .lineSpacing(2)
-                    }
-                }
-                .toggleStyle(.switch)
-
-                if model.privacyState.requested {
-                    privacyDetailsView
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var privacyDetailsView: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-            Text("Sharing Method")
+            Text("Global Shortcuts")
                 .font(.subheadline.bold())
-                .foregroundStyle(DoomTheme.textSecondary)
-
-            Picker("How are you sharing?", selection: Binding(
-                get: { model.privacyState.sharingContext },
-                set: { model.setSharingContext($0) }
-            )) {
-                ForEach(SharingContext.allCases) { context in
-                    Text(context.rawValue).tag(context)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            HStack(alignment: .top, spacing: DoomTheme.Spacing.s) {
-                Image(systemName: model.privacyState.isVerifiedProtected ? "checkmark.shield.fill" : "info.circle.fill")
-                    .foregroundStyle(model.privacyState.isVerifiedProtected ? DoomTheme.accent : DoomTheme.warning)
-                    .font(.body)
-
-                Text(model.privacyState.statusDescription)
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textSecondary)
-                    .lineSpacing(2)
-            }
-            .padding(DoomTheme.Spacing.s)
-            .background(DoomTheme.surface.opacity(0.6))
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                .foregroundStyle(DoomTheme.textPrimary)
 
             HStack {
-                Button(action: {
-                    Task {
-                        await model.runSelfTest()
-                    }
-                }) {
-                    if model.isSelfTesting {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Text("Test Local Exclusion")
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(model.isSelfTesting)
-
-                Text("Verifies overlay window exclusion property. Does not verify third-party WebRTC capture paths.")
-                    .font(.caption)
-                    .foregroundStyle(DoomTheme.textTertiary)
-            }
-
-            Toggle(isOn: Binding(
-                get: { model.privacyState.hideLocallyFallbackEnabled },
-                set: { model.setHideLocallyFallback($0) }
-            )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Hide overlay locally while sharing")
-                        .font(.subheadline)
+                    Text("Ask AI Selection")
+                        .font(.body)
                         .foregroundStyle(DoomTheme.textPrimary)
-
-                    Text("Explicit opt-in. Keeps the overlay hidden off-screen during active sharing and suppresses auto-showing upon query completion. Responses are preserved in memory. Press ⌃⇧H to deliberately reveal the response when safe.")
+                    Text("Press & release Fn + Control + Option simultaneously within 2.0s")
                         .font(.caption)
                         .foregroundStyle(DoomTheme.textTertiary)
                 }
+                Spacer()
+                Text("Fn ⌃ ⌥")
+                    .font(.system(.body, design: .monospaced))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(DoomTheme.control)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .foregroundStyle(DoomTheme.textPrimary)
             }
-            .toggleStyle(.switch)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Recommended Alternatives:")
-                    .font(.caption.bold())
-                    .foregroundStyle(DoomTheme.textSecondary)
-
-                Text("• Share a single window: Share only the target application window in Google Meet instead of the entire screen. macOS isolates the shared window at the compositor level, keeping DOOM excluded.")
-                    .font(.caption)
-                    .foregroundStyle(DoomTheme.textTertiary)
-
-                Text("• Separate display: Move DOOM to an external or secondary display that is not being shared.")
-                    .font(.caption)
-                    .foregroundStyle(DoomTheme.textTertiary)
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Toggle Floating Panel")
+                        .font(.body)
+                        .foregroundStyle(DoomTheme.textPrimary)
+                    Text("Global hotkey to show/hide the last response overlay")
+                        .font(.caption)
+                        .foregroundStyle(DoomTheme.textTertiary)
+                }
+                Spacer()
+                Text("⌥ ⌃ ␣")
+                    .font(.system(.body, design: .monospaced))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(DoomTheme.control)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .foregroundStyle(DoomTheme.textPrimary)
             }
-            .padding(.top, 2)
         }
-        .padding(.top, DoomTheme.Spacing.xs)
     }
 
-    // MARK: - About Section
+    private var privacySection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+            Text("Privacy & Screen Sharing Protection")
+                .font(.subheadline.bold())
+                .foregroundStyle(DoomTheme.textPrimary)
+
+            Toggle("Privacy Mode (Exclude DOOM from screen recordings)", isOn: $model.isPrivacyModeEnabled)
+                .toggleStyle(.switch)
+                .foregroundStyle(DoomTheme.textPrimary)
+
+            Text("Prevents DOOM overlays from appearing in screen shares, QuickTime recordings, and captured windows.")
+                .font(.caption)
+                .foregroundStyle(DoomTheme.textTertiary)
+        }
+    }
 
     private var aboutSection: some View {
-        cardContainer {
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("About")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+            Text("About DOOM")
+                .font(.subheadline.bold())
+                .foregroundStyle(DoomTheme.textPrimary)
 
-                Text(model.phaseNote)
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textTertiary)
-                    .lineSpacing(2)
+            Text("DOOM is a high-performance native macOS AI assistant built with Swift, SwiftUI, and AppKit. Designed for instant text processing with intelligent multi-provider failover and privacy-first architecture.")
+                .font(.caption)
+                .foregroundStyle(DoomTheme.textTertiary)
 
-                HStack {
-                    Spacer()
-                    Button("Quit DOOM") {
-                        #if canImport(AppKit)
-                        NSApp.terminate(nil)
-                        #endif
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
+            Text(model.phaseNote)
+                .font(.caption2)
+                .foregroundStyle(DoomTheme.textTertiary)
+                .padding(.top, 4)
         }
     }
 
-    // MARK: - Container Helper
+    // MARK: - Helpers
 
     private func cardContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
             content()
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.bgHigh.opacity(0.6))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DoomTheme.surfaceHigh)
         .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
         .overlay(
             RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.4), lineWidth: 1)
+                .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
         )
+    }
+
+    private func providerIconName(for provider: ProviderID) -> String {
+        switch provider {
+        case .gemini: return "sparkles"
+        case .groq: return "bolt.fill"
+        case .freeLLMAPI: return "network"
+        }
+    }
+
+    private func connectionStatusColor(_ status: ProviderConnectionStatus) -> Color {
+        switch status {
+        case .connected: return DoomTheme.accent
+        case .connecting: return DoomTheme.warning
+        case .rateLimited: return DoomTheme.warning
+        case .serviceUnavailable, .networkUnavailable, .authenticationFailed, .invalidConfiguration, .unknownError:
+            return DoomTheme.error
+        case .notConfigured:
+            return DoomTheme.steel
+        }
+    }
+
+    private func connectionStatusTextColor(_ status: ProviderConnectionStatus) -> Color {
+        switch status {
+        case .connected: return DoomTheme.accentText
+        case .connecting, .rateLimited: return DoomTheme.warning
+        case .serviceUnavailable, .networkUnavailable, .authenticationFailed, .invalidConfiguration, .unknownError:
+            return DoomTheme.error
+        case .notConfigured:
+            return DoomTheme.textTertiary
+        }
     }
 }

@@ -579,7 +579,7 @@ struct PanelControllerTests {
         _ = await task?.result
 
         #expect(controller.isVisible)
-        guard case .succeeded(let text, _, _) = controller.state else {
+        guard case .succeeded(let text, _, _, _, _, _, _, _) = controller.state else {
             Issue.record("Expected succeeded state")
             return
         }
@@ -617,7 +617,7 @@ struct PanelControllerTests {
 
         #expect(controller.isVisible, "Completed response must auto-show overlay when hideLocallyFallback is disabled")
         #expect(controller.visibility == .visibleInteractive)
-        guard case .succeeded(let text, _, _) = controller.state else {
+        guard case .succeeded(let text, _, _, _, _, _, _, _) = controller.state else {
             Issue.record("Expected succeeded state")
             return
         }

@@ -20,11 +20,30 @@ public struct ResponseContent: Equatable, Sendable {
     public let text: String
     public let isTruncated: Bool
     public let restoreSkipped: Bool
+    public let providerID: ProviderID?
+    public let requestedModel: String?
+    public let actualServingModel: String?
+    public let durationSeconds: Double?
+    public let tokenUsage: TokenUsage?
 
-    public init(text: String, isTruncated: Bool = false, restoreSkipped: Bool = false) {
+    public init(
+        text: String,
+        isTruncated: Bool = false,
+        restoreSkipped: Bool = false,
+        providerID: ProviderID? = nil,
+        requestedModel: String? = nil,
+        actualServingModel: String? = nil,
+        durationSeconds: Double? = nil,
+        tokenUsage: TokenUsage? = nil
+    ) {
         self.text = text
         self.isTruncated = isTruncated
         self.restoreSkipped = restoreSkipped
+        self.providerID = providerID
+        self.requestedModel = requestedModel
+        self.actualServingModel = actualServingModel
+        self.durationSeconds = durationSeconds
+        self.tokenUsage = tokenUsage
     }
 }
 
@@ -258,7 +277,25 @@ public final class AssistantController {
         }
 
         do {
-            guard let apiKey = try await dependencies.credentials.readAPIKey() else {
+            let priority = dependencies.preferences.providerPriority
+            var key: APIKey?
+            if let providerStore = dependencies.credentials as? any ProviderCredentialStoring {
+                for pid in priority {
+                    let cfg = dependencies.preferences.providerConfiguration(for: pid)
+                    guard cfg.isEnabled else { continue }
+                    if let k = try await providerStore.readAPIKey(for: pid) {
+                        key = k
+                        break
+                    }
+                    if pid == .freeLLMAPI {
+                        key = APIKey(validating: "not-needed", minLength: 1)
+                        break
+                    }
+                }
+            } else {
+                key = try await dependencies.credentials.readAPIKey()
+            }
+            guard let apiKey = key else {
                 guard !Task.isCancelled, self.activeFlowID == flowID else { return }
                 let pres = MessageCatalog.presentation(forPrerequisite: .apiKey)
                 transitionTo(.failed(FailurePresentation(presentation: pres)), flowID: flowID)
@@ -269,7 +306,7 @@ public final class AssistantController {
             let result = try await executeGeneration(request: request, apiKey: apiKey)
 
             guard !Task.isCancelled, self.activeFlowID == flowID else {
-                logger.notice("Discarding stale or cancelled Gemini response (flowID: \(flowID))")
+                logger.notice("Discarding stale or cancelled response (flowID: \(flowID))")
                 return
             }
 
@@ -277,7 +314,12 @@ public final class AssistantController {
             let content = ResponseContent(
                 text: result.text,
                 isTruncated: result.isTruncated,
-                restoreSkipped: text.restoreSkipped
+                restoreSkipped: text.restoreSkipped,
+                providerID: result.providerID,
+                requestedModel: result.requestedModel,
+                actualServingModel: result.actualServingModel,
+                durationSeconds: result.durationSeconds,
+                tokenUsage: result.usage
             )
             transitionTo(.succeeded(content), flowID: flowID)
         } catch let error as GenerationError {
@@ -403,7 +445,17 @@ public final class AssistantController {
         }
 
         do {
-            guard let key = try await dependencies.credentials.readAPIKey() else {
+            let activeProvider = dependencies.preferences.activeProviderID
+            var key: APIKey?
+            if let providerStore = dependencies.credentials as? any ProviderCredentialStoring {
+                key = try await providerStore.readAPIKey(for: activeProvider)
+            } else {
+                key = try await dependencies.credentials.readAPIKey()
+            }
+            if key == nil && activeProvider == .freeLLMAPI {
+                key = APIKey(validating: "not-needed", minLength: 1)
+            }
+            guard let validKey = key else {
                 return (false, "No API key found in Keychain.")
             }
             let pingText = SelectedText(
@@ -419,7 +471,7 @@ public final class AssistantController {
                 maxOutputTokens: GeminiConfiguration.maxOutputTokens,
                 thinkingLevel: .low
             )
-            let result = try await executeGeneration(request: request, apiKey: key)
+            let result = try await executeGeneration(request: request, apiKey: validKey)
             if !result.text.isEmpty {
                 return (true, "Connection successful! Gemini answered in stateless mode.")
             } else {
