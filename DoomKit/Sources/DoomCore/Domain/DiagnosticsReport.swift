@@ -107,3 +107,4 @@ public struct DiagnosticsReport: Equatable, Sendable {
         return lines.joined(separator: "\n")
     }
 }
+

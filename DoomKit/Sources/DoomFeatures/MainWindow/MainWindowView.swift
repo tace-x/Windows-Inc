@@ -54,6 +54,8 @@ public struct MainWindowView: View {
                             geminiWebSection
                         case .autonomous:
                             autonomousSection
+                        case .workspace:
+                            workspaceSection
                         }
 
                         // Collapsible System Settings (Checklist, Shortcuts, Privacy)
@@ -64,7 +66,7 @@ public struct MainWindowView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 560)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(model.appTheme == .dark ? .dark : .light)
         .sheet(isPresented: $model.isPrivacySheetPresented) {
             PrivacyNoticeView(
                 onUnderstand: {
@@ -2054,6 +2056,216 @@ public struct MainWindowView: View {
                 .padding(.vertical, 3)
                 .background(color.opacity(0.12))
                 .clipShape(Capsule())
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var workspaceSection: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // Header card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+                Text("WORKSPACE & APPEARANCE")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .tracking(2.0)
+                    .foregroundStyle(DoomTheme.accentText)
+
+                Text("Theme & Floating Panel Workspace")
+                    .font(.title3.bold())
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Text("Customize system-wide visual themes, floating panel geometry, layout memory, and keyboard shortcuts.")
+                    .font(.footnote)
+                    .foregroundStyle(DoomTheme.textSecondary)
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Dynamic Theme Switcher Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                Text("Visual Theme")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                HStack(spacing: DoomTheme.Spacing.m) {
+                    ForEach(AppTheme.allCases) { theme in
+                        Button(action: {
+                            model.setAppTheme(theme)
+                        }) {
+                            HStack(spacing: 8) {
+                                Image(systemName: theme == .dark ? "moon.stars.fill" : "sun.max.fill")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(model.appTheme == theme ? DoomTheme.accentText : DoomTheme.textSecondary)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(theme.displayName) Mode")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(model.appTheme == theme ? DoomTheme.textPrimary : DoomTheme.textSecondary)
+
+                                    Text(theme == .dark ? "#131314 canvas, silver text" : "#FFFFFF canvas, dark text")
+                                        .font(.caption2)
+                                        .foregroundStyle(DoomTheme.textTertiary)
+                                }
+                                Spacer()
+                                if model.appTheme == theme {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(DoomTheme.accentText)
+                                }
+                            }
+                            .padding(DoomTheme.Spacing.m)
+                            .background(model.appTheme == theme ? DoomTheme.accent.opacity(0.12) : DoomTheme.control.opacity(0.5))
+                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
+                                    .stroke(model.appTheme == theme ? DoomTheme.accentText : DoomTheme.steel.opacity(0.3), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Panel Geometry & Layout Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                Text("Floating Panel Dimensions & Memory")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Remember Panel Size & Position")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Preserves your preferred floating panel position and dimensions across launches and mode switches.")
+                            .font(.footnote)
+                            .foregroundStyle(DoomTheme.textTertiary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { model.restorePanelLayout },
+                        set: { model.setRestorePanelLayout($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+
+                Divider().background(DoomTheme.steel.opacity(0.2))
+
+                HStack(spacing: DoomTheme.Spacing.m) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("DOOM Mode Dimensions")
+                            .font(.caption.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Default: 560 × 460 pt (Min: 380 × 300 pt)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Gemini Mode Dimensions")
+                            .font(.caption.bold())
+                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Default: 900 × 700 pt (Min: 520 × 420 pt)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textSecondary)
+                    }
+                }
+
+                Divider().background(DoomTheme.steel.opacity(0.2))
+
+                HStack {
+                    Text("Boundary Clamping: Prevents panel from being lost off-screen when disconnecting displays.")
+                        .font(.caption2)
+                        .foregroundStyle(DoomTheme.textTertiary)
+                    Spacer()
+                    Button("Reset Window Layout") {
+                        model.resetPanelLayout()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Shortcuts Reference Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                Text("Dedicated Keyboard Shortcuts")
+                    .font(.headline)
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                Divider().background(DoomTheme.steel.opacity(0.3))
+
+                VStack(spacing: DoomTheme.Spacing.xs) {
+                    shortcutReferenceRow(
+                        title: "Shortcut A: Multi-Provider AI Activation",
+                        keys: "fn + ⌃ + ⌥",
+                        description: "Acquires selected text in any app and queries the active AI provider in DOOM mode."
+                    )
+                    shortcutReferenceRow(
+                        title: "Shortcut B: Gemini Web Selection Handoff",
+                        keys: "⌃ + ⇧ + Space",
+                        description: "Acquires selected text, switches to GEMINI mode, and transfers text into composer without auto-submitting."
+                    )
+                    shortcutReferenceRow(
+                        title: "Toggle Floating Panel",
+                        keys: "⌃ + ⇧ + H",
+                        description: "Toggles floating panel visibility while preserving conversation and web session."
+                    )
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .background(DoomTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
+                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+        }
+    }
+
+    private func shortcutReferenceRow(title: String, keys: String, description: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(DoomTheme.textPrimary)
+                Text(description)
+                    .font(.caption)
+                    .foregroundStyle(DoomTheme.textTertiary)
+            }
+            Spacer()
+            Text(keys)
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .foregroundStyle(DoomTheme.accentText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(DoomTheme.control)
+                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                .overlay(
+                    RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
+                        .stroke(DoomTheme.steel.opacity(0.4), lineWidth: 1)
+                )
         }
         .padding(.vertical, 4)
     }

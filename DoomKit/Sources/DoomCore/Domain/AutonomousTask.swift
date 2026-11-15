@@ -41,3 +41,4 @@ public struct AutonomousTask: Identifiable, Equatable, Sendable, Codable {
         status == .completed || status == .failed || status == .cancelled
     }
 }
+

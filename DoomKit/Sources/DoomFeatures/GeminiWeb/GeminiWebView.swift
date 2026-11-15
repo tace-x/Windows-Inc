@@ -9,13 +9,16 @@ import DoomCore
 public struct GeminiWebView: View {
     @Bindable public var controller: GeminiWebController
     public var onOpenInSafari: (() -> Void)?
+    public var onCopyHandoff: ((String) -> Void)?
 
     public init(
         controller: GeminiWebController,
-        onOpenInSafari: (() -> Void)? = nil
+        onOpenInSafari: (() -> Void)? = nil,
+        onCopyHandoff: ((String) -> Void)? = nil
     ) {
         self.controller = controller
         self.onOpenInSafari = onOpenInSafari
+        self.onCopyHandoff = onCopyHandoff
     }
 
     public var body: some View {
@@ -35,6 +38,11 @@ public struct GeminiWebView: View {
                     .frame(height: 1)
             }
 
+            // Handoff Banner (if selection text was transferred)
+            if let handoffText = controller.pendingHandoffText {
+                handoffBanner(text: handoffText)
+            }
+
             // Web Content or Error State
             ZStack {
                 WKWebViewRepresentable(controller: controller)
@@ -44,7 +52,73 @@ public struct GeminiWebView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DoomTheme.surface)
+    }
+
+    private func handoffBanner(text: String) -> some View {
+        HStack(spacing: DoomTheme.Spacing.s) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(DoomTheme.accentText)
+                .font(.system(size: 13, weight: .bold))
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text("Selection Ready for Gemini")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(DoomTheme.textPrimary)
+                    Text("(\(text.count) chars)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DoomTheme.textSecondary)
+                }
+
+                Text(text.prefix(80).replacingOccurrences(of: "\n", with: " ") + (text.count > 80 ? "…" : ""))
+                    .font(.system(size: 10))
+                    .foregroundStyle(DoomTheme.textTertiary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Button(action: {
+                onCopyHandoff?(text)
+                controller.focusComposer()
+            }) {
+                HStack(spacing: 4) {
+                    Image(systemName: "doc.on.doc")
+                        .font(.system(size: 10))
+                    Text("Copy")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(DoomTheme.primaryButtonText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(DoomTheme.accent)
+                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Copy transferred selection to clipboard")
+
+            Button(action: {
+                controller.clearHandoff()
+            }) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(DoomTheme.textSecondary)
+                    .frame(width: 18, height: 18)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss selection handoff")
+        }
+        .padding(.horizontal, DoomTheme.Spacing.m)
+        .padding(.vertical, 6)
+        .background(DoomTheme.surface.opacity(0.95))
+        .overlay(
+            Rectangle()
+                .fill(DoomTheme.accent.opacity(0.3))
+                .frame(height: 1),
+            alignment: .bottom
+        )
     }
 
     private var webNavigationToolbar: some View {

@@ -18,3 +18,4 @@ public struct TaskPlanLimits: Equatable, Sendable, Codable {
 
     public static let `default` = TaskPlanLimits()
 }
+

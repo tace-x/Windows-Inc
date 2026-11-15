@@ -22,3 +22,4 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable, Codable {
         self.expectedResult = expectedResult
     }
 }
+

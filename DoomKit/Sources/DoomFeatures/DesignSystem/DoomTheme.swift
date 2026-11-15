@@ -1,4 +1,5 @@
 import SwiftUI
+import DoomCore
 
 public enum DoomTheme {
     public struct HexColor: Sendable, Equatable {
@@ -41,7 +42,10 @@ public enum DoomTheme {
         }
     }
 
-    // Raw Hex Tokens (UI_SPECIFICATION.md §2.1)
+    // Active Application Theme
+    @MainActor public static var currentTheme: AppTheme = .dark
+
+    // Raw Hex Tokens - Legacy / Default Dark (UI_SPECIFICATION.md §2.1)
     public static let rawBgDeep = HexColor(r: 0x0B, g: 0x0D, b: 0x10, hex: "#0B0D10")
     public static let rawBgHigh = HexColor(r: 0x1B, g: 0x20, b: 0x26, hex: "#1B2026")
     public static let rawSurface = HexColor(r: 0x14, g: 0x17, b: 0x1B, hex: "#14171B")
@@ -59,24 +63,97 @@ public enum DoomTheme {
     public static let rawError = HexColor(r: 0xE5, g: 0x67, b: 0x5F, hex: "#E5675F")
     public static let rawPrimaryButtonText = HexColor(r: 0x0B, g: 0x0D, b: 0x10, hex: "#0B0D10")
 
-    // SwiftUI Colors
-    public static var bgDeep: Color { rawBgDeep.color }
-    public static var bgHigh: Color { rawBgHigh.color }
-    public static var surface: Color { rawSurface.color }
-    public static var surfaceHigh: Color { rawSurfaceHigh.color }
-    public static var control: Color { rawControl.color }
-    public static var textPrimary: Color { rawTextPrimary.color }
-    public static var textSecondary: Color { rawTextSecondary.color }
-    public static var textTertiary: Color { rawTextTertiary.color }
-    public static var steel: Color { rawSteel.color }
-    public static var accent: Color { rawAccent.color }
-    public static var accentText: Color { rawAccentText.color }
-    public static var warning: Color { rawWarning.color }
-    public static var error: Color { rawError.color }
-    public static var primaryButtonText: Color { rawPrimaryButtonText.color }
+    // Phase 4.1 Dark Theme Tokens (#131314 primary background, subtle emerald accents)
+    public static let rawDarkBgDeep = HexColor(r: 0x13, g: 0x13, b: 0x14, hex: "#131314")
+    public static let rawDarkBgHigh = HexColor(r: 0x1E, g: 0x1F, b: 0x22, hex: "#1E1F22")
+    public static let rawDarkSurface = HexColor(r: 0x1E, g: 0x1F, b: 0x22, hex: "#1E1F22")
+    public static let rawDarkSurfaceHigh = HexColor(r: 0x28, g: 0x2A, b: 0x2E, hex: "#282A2E")
+    public static let rawDarkControl = HexColor(r: 0x2A, g: 0x30, b: 0x38, hex: "#2A3038")
+    public static let rawDarkTextPrimary = HexColor(r: 0xE6, g: 0xEA, b: 0xEE, hex: "#E6EAEE")
+    public static let rawDarkTextSecondary = HexColor(r: 0x9A, g: 0xA4, b: 0xAE, hex: "#9AA4AE")
+    public static let rawDarkTextTertiary = HexColor(r: 0x8A, g: 0x94, b: 0x9E, hex: "#8A949E")
+    public static let rawDarkSteel = HexColor(r: 0x38, g: 0x3D, b: 0x44, hex: "#383D44")
+    public static let rawDarkAccent = HexColor(r: 0x2F, g: 0xA3, b: 0x6B, hex: "#2FA36B")
+    public static let rawDarkAccentText = HexColor(r: 0x4C, g: 0xC3, b: 0x8A, hex: "#4CC38A")
+    public static let rawDarkWarning = HexColor(r: 0xD9, g: 0xA4, b: 0x41, hex: "#D9A441")
+    public static let rawDarkError = HexColor(r: 0xE5, g: 0x67, b: 0x5F, hex: "#E5675F")
+    public static let rawDarkPrimaryButtonText = HexColor(r: 0x0B, g: 0x0D, b: 0x10, hex: "#0B0D10")
 
-    // Gradients
-    public static var background: LinearGradient {
+    // Phase 4.1 Light Theme Tokens (#FFFFFF primary background, light neutral surfaces, dark typography)
+    public static let rawLightBgDeep = HexColor(r: 0xFF, g: 0xFF, b: 0xFF, hex: "#FFFFFF")
+    public static let rawLightBgHigh = HexColor(r: 0xF8, g: 0xF9, b: 0xFA, hex: "#F8F9FA")
+    public static let rawLightSurface = HexColor(r: 0xF4, g: 0xF5, b: 0xF7, hex: "#F4F5F7")
+    public static let rawLightSurfaceHigh = HexColor(r: 0xEB, g: 0xED, b: 0xF0, hex: "#EBEDF0")
+    public static let rawLightControl = HexColor(r: 0xEA, g: 0xEC, b: 0xF0, hex: "#EAECF0")
+    public static let rawLightTextPrimary = HexColor(r: 0x11, g: 0x18, b: 0x27, hex: "#111827")
+    public static let rawLightTextSecondary = HexColor(r: 0x4B, g: 0x55, b: 0x63, hex: "#4B5563")
+    public static let rawLightTextTertiary = HexColor(r: 0x6B, g: 0x72, b: 0x80, hex: "#6B7280")
+    public static let rawLightSteel = HexColor(r: 0xD1, g: 0xD5, b: 0xDB, hex: "#D1D5DB")
+    public static let rawLightAccent = HexColor(r: 0x05, g: 0x96, b: 0x69, hex: "#059669")
+    public static let rawLightAccentText = HexColor(r: 0x04, g: 0x78, b: 0x57, hex: "#047857")
+    public static let rawLightWarning = HexColor(r: 0xD9, g: 0x77, b: 0x06, hex: "#D97706")
+    public static let rawLightError = HexColor(r: 0xDC, g: 0x26, b: 0x26, hex: "#DC2626")
+    public static let rawLightPrimaryButtonText = HexColor(r: 0xFF, g: 0xFF, b: 0xFF, hex: "#FFFFFF")
+
+    // Dynamic SwiftUI Colors (aware of currentTheme)
+    @MainActor public static var bgDeep: Color {
+        currentTheme == .dark ? rawDarkBgDeep.color : rawLightBgDeep.color
+    }
+
+    @MainActor public static var bgHigh: Color {
+        currentTheme == .dark ? rawDarkBgHigh.color : rawLightBgHigh.color
+    }
+
+    @MainActor public static var surface: Color {
+        currentTheme == .dark ? rawDarkSurface.color : rawLightSurface.color
+    }
+
+    @MainActor public static var surfaceHigh: Color {
+        currentTheme == .dark ? rawDarkSurfaceHigh.color : rawLightSurfaceHigh.color
+    }
+
+    @MainActor public static var control: Color {
+        currentTheme == .dark ? rawDarkControl.color : rawLightControl.color
+    }
+
+    @MainActor public static var textPrimary: Color {
+        currentTheme == .dark ? rawDarkTextPrimary.color : rawLightTextPrimary.color
+    }
+
+    @MainActor public static var textSecondary: Color {
+        currentTheme == .dark ? rawDarkTextSecondary.color : rawLightTextSecondary.color
+    }
+
+    @MainActor public static var textTertiary: Color {
+        currentTheme == .dark ? rawDarkTextTertiary.color : rawLightTextTertiary.color
+    }
+
+    @MainActor public static var steel: Color {
+        currentTheme == .dark ? rawDarkSteel.color : rawLightSteel.color
+    }
+
+    @MainActor public static var accent: Color {
+        currentTheme == .dark ? rawDarkAccent.color : rawLightAccent.color
+    }
+
+    @MainActor public static var accentText: Color {
+        currentTheme == .dark ? rawDarkAccentText.color : rawLightAccentText.color
+    }
+
+    @MainActor public static var warning: Color {
+        currentTheme == .dark ? rawDarkWarning.color : rawLightWarning.color
+    }
+
+    @MainActor public static var error: Color {
+        currentTheme == .dark ? rawDarkError.color : rawLightError.color
+    }
+
+    @MainActor public static var primaryButtonText: Color {
+        currentTheme == .dark ? rawDarkPrimaryButtonText.color : rawLightPrimaryButtonText.color
+    }
+
+    // Dynamic Gradients
+    @MainActor public static var background: LinearGradient {
         LinearGradient(
             colors: [bgDeep, bgHigh],
             startPoint: .top,
@@ -84,7 +161,7 @@ public enum DoomTheme {
         )
     }
 
-    public static var panelBackground: LinearGradient {
+    @MainActor public static var panelBackground: LinearGradient {
         LinearGradient(
             colors: [surface, surfaceHigh],
             startPoint: .top,
@@ -92,12 +169,20 @@ public enum DoomTheme {
         )
     }
 
-    public static var metal: LinearGradient {
-        LinearGradient(
-            colors: [rawMetalHigh.color, rawMetalLow.color],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+    @MainActor public static var metal: LinearGradient {
+        if currentTheme == .dark {
+            return LinearGradient(
+                colors: [rawMetalHigh.color, rawMetalLow.color],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        } else {
+            return LinearGradient(
+                colors: [rawLightTextPrimary.color, rawLightTextSecondary.color],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
     }
 
     // Corner Radius

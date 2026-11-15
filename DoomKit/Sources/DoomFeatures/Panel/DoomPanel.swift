@@ -40,7 +40,7 @@ public final class DoomPanel: NSPanel {
     public init(contentRect: NSRect, sharingType: NSWindow.SharingType = .readOnly) {
         super.init(
             contentRect: contentRect,
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -55,7 +55,7 @@ public final class DoomPanel: NSPanel {
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.hidesOnDeactivate = false
         self.becomesKeyOnlyIfNeeded = true
-        self.isMovableByWindowBackground = true
+        self.isMovableByWindowBackground = false
         self.isReleasedWhenClosed = false
         self.backgroundColor = .clear
         self.isOpaque = false

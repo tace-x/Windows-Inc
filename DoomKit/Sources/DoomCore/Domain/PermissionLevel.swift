@@ -25,3 +25,4 @@ public enum PermissionLevel: Int, Comparable, Sendable, Codable {
         self == .sensitive
     }
 }
+

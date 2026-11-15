@@ -17,8 +17,20 @@ private func carbonHotKeyCallback(
     let monitor = Unmanaged<SystemShortcutMonitor>.fromOpaque(userData).takeUnretainedValue()
     #if canImport(Carbon)
     let eventKind = event.map { GetEventKind($0) } ?? UInt32(kEventHotKeyPressed)
+    var hotKeyID = EventHotKeyID()
+    if let event = event {
+        GetEventParameter(
+            event,
+            EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID),
+            nil,
+            MemoryLayout<EventHotKeyID>.size,
+            nil,
+            &hotKeyID
+        )
+    }
     MainActor.assumeIsolated {
-        monitor.handleCarbonHotKeyEvent(kind: eventKind)
+        monitor.handleCarbonHotKeyEvent(kind: eventKind, hotKeyID: hotKeyID.id)
     }
     #else
     MainActor.assumeIsolated {
@@ -46,6 +58,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     #if canImport(Carbon)
     private var carbonHandlerRef: EventHandlerRef?
     private var hotKeyRef: EventHotKeyRef?
+    private var handoffHotKeyRef: EventHotKeyRef?
     private var isDistributedObserverInstalled: Bool = false
     #endif
 
@@ -202,6 +215,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
         unregisterOnlyHotKey()
 
+        // 1. Panel Toggle (Control + Shift + H)
         let (keyCode, didFallback) = KeyCodeResolver.currentKeyCodeForH()
         if didFallback {
             logger.info("Using layout fallback keycode for 'H'")
@@ -217,7 +231,24 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
             &hotKeyRef
         )
 
-        if regStatus == noErr {
+        // 2. Gemini Handoff (Control + Shift + Space)
+        let spaceKeyCode: UInt32 = 0x31 // Standard Mac Spacebar keycode (kVK_Space)
+        let handoffHotKeyID = EventHotKeyID(signature: OSType(0x444F4F4D), id: 2)
+        let handoffRegStatus = RegisterEventHotKey(
+            spaceKeyCode,
+            UInt32(controlKey | shiftKey),
+            handoffHotKeyID,
+            GetEventDispatcherTarget(),
+            0,
+            &handoffHotKeyRef
+        )
+
+        if regStatus == noErr && handoffRegStatus == noErr {
+            self.status = ShortcutStatus(
+                activation: self.status.activation,
+                panelToggle: .available
+            )
+        } else if regStatus == noErr {
             self.status = ShortcutStatus(
                 activation: self.status.activation,
                 panelToggle: .available
@@ -238,6 +269,10 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
             UnregisterEventHotKey(ref)
             hotKeyRef = nil
         }
+        if let handoffRef = handoffHotKeyRef {
+            UnregisterEventHotKey(handoffRef)
+            handoffHotKeyRef = nil
+        }
         #endif
     }
 
@@ -253,32 +288,67 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
     private var isHotKeyHeld: Bool = false
     private var lastHotKeyInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private var isHandoffHotKeyHeld: Bool = false
+    private var lastHandoffInstant: ContinuousClock.Instant = .now - .seconds(10)
     private let hotKeyDebounceDuration: Duration = .milliseconds(300)
 
-    func handleCarbonHotKeyEvent(kind: UInt32) {
+    func handleCarbonHotKeyEvent(kind: UInt32, hotKeyID: UInt32 = 1) {
         #if canImport(Carbon)
         if kind == UInt32(kEventHotKeyReleased) {
-            isHotKeyHeld = false
-            logger.debug("Control+Shift+H hotkey released.")
+            if hotKeyID == 2 {
+                isHandoffHotKeyHeld = false
+                logger.debug("Control+Shift+Space handoff hotkey released.")
+            } else {
+                isHotKeyHeld = false
+                logger.debug("Control+Shift+H hotkey released.")
+            }
             return
         }
         guard kind == UInt32(kEventHotKeyPressed) else { return }
         #endif
 
         let now = ContinuousClock.now
-        if isHotKeyHeld {
-            logger.notice("Ignoring repeat hotkey press while key is held down")
-            return
-        }
-        isHotKeyHeld = true
 
-        guard now - lastHotKeyInstant >= hotKeyDebounceDuration else {
-            logger.notice("Ignoring duplicate/rapid hotkey press within debounce window")
+        if hotKeyID == 2 {
+            if isHandoffHotKeyHeld {
+                logger.notice("Ignoring repeat handoff hotkey press while key is held down")
+                return
+            }
+            isHandoffHotKeyHeld = true
+
+            guard now - lastHandoffInstant >= hotKeyDebounceDuration else {
+                logger.notice("Ignoring duplicate/rapid handoff hotkey press within debounce window")
+                return
+            }
+            lastHandoffInstant = now
+            logger.notice("Control+Shift+Space hotkey pressed. Triggering Gemini Handoff.")
+            continuation.yield(.geminiHandoff)
+        } else {
+            if isHotKeyHeld {
+                logger.notice("Ignoring repeat hotkey press while key is held down")
+                return
+            }
+            isHotKeyHeld = true
+
+            guard now - lastHotKeyInstant >= hotKeyDebounceDuration else {
+                logger.notice("Ignoring duplicate/rapid hotkey press within debounce window")
+                return
+            }
+            lastHotKeyInstant = now
+            logger.notice("Control+Shift+H hotkey pressed. Toggling panel.")
+            continuation.yield(.togglePanel)
+        }
+    }
+
+    public func handleHandoffShortcut() {
+        let now = ContinuousClock.now
+        guard now - lastHandoffInstant >= hotKeyDebounceDuration else {
+            logger.notice("Ignoring duplicate/rapid handoff press within debounce window")
             return
         }
-        lastHotKeyInstant = now
-        logger.notice("Control+Shift+H hotkey pressed. Toggling panel.")
-        continuation.yield(.togglePanel)
+        lastHandoffInstant = now
+        logger.notice("Gemini Handoff shortcut triggered.")
+        continuation.yield(.geminiHandoff)
     }
 
     func handleCarbonHotKey() {

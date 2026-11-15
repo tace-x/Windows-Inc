@@ -5,12 +5,17 @@ import DoomCore
 
 @MainActor
 @Observable
-public final class PanelController {
+public final class PanelController: NSObject, NSWindowDelegate {
     public private(set) var panel: DoomPanel?
     @ObservationIgnored private var hostingView: NSHostingView<PanelView>?
     public private(set) var isVisible: Bool = false
     public private(set) var visibility: LocalOverlayVisibility = .hiddenByUser
-    @ObservationIgnored private var userOrigin: CGPoint?
+    public var userOrigin: CGPoint?
+
+    public var lastDoomSize: CGSize?
+    public var lastGeminiSize: CGSize?
+    public var shouldRestoreLayout: Bool = true
+    public var currentTheme: AppTheme = .dark
 
     public var state: PanelContentState = .empty
 
@@ -26,6 +31,8 @@ public final class PanelController {
     public var onPrivacyModeChange: ((Bool) -> Void)?
     public var onOpenInSafariHandler: (() -> Void)?
     public var onModeChangedHandler: ((PanelMode) -> Void)?
+    public var onThemeChangedHandler: ((AppTheme) -> Void)?
+    public var onLayoutChangedHandler: ((CGPoint?, CGSize?, CGSize?) -> Void)?
 
     public private(set) var isPrivacyModeEnabled: Bool = false
     public private(set) var hideLocallyFallbackEnabled: Bool = false
@@ -35,10 +42,14 @@ public final class PanelController {
     public init(assistant: AssistantController? = nil) {
         self.assistant = assistant
         self.geminiWebController = GeminiWebController()
+        super.init()
+
         if let assistant = assistant {
             self.state = PanelContentState(from: assistant.phase)
             bindToAssistant(assistant)
         }
+
+        installScreenChangeObserver()
     }
 
     public func setMode(_ mode: PanelMode) {
@@ -47,8 +58,60 @@ public final class PanelController {
         if mode == .gemini {
             _ = geminiWebController.ensureWebViewCreated()
         }
+
+        if let p = panel {
+            let minSize = PanelGeometry.minSize(for: mode)
+            p.minSize = minSize
+
+            let targetSize: CGSize
+            if mode == .gemini {
+                targetSize = (shouldRestoreLayout ? lastGeminiSize : nil) ?? PanelGeometry.defaultSize(for: .gemini)
+            } else {
+                targetSize = (shouldRestoreLayout ? lastDoomSize : nil) ?? PanelGeometry.defaultSize(for: .doom)
+            }
+
+            let candidateOrigin = userOrigin ?? p.frame.origin
+            let candidateRect = CGRect(origin: candidateOrigin, size: targetSize)
+            let clampedRect = PanelGeometry.validateAndClampFrame(
+                candidate: candidateRect,
+                allScreens: NSScreen.screens.map(\.visibleFrame),
+                defaultScreen: currentScreenVisibleFrame(),
+                minSize: minSize
+            )
+            p.setFrame(clampedRect, display: true, animate: false)
+        }
+
         updateHostingView()
         onModeChangedHandler?(mode)
+    }
+
+    public func setTheme(_ theme: AppTheme) {
+        guard self.currentTheme != theme else { return }
+        self.currentTheme = theme
+        DoomTheme.currentTheme = theme
+        updateHostingView()
+        onThemeChangedHandler?(theme)
+    }
+
+    public func resetLayout() {
+        self.userOrigin = nil
+        self.lastDoomSize = nil
+        self.lastGeminiSize = nil
+        if let p = panel {
+            p.wasMovedByUser = false
+            let screenFrame = currentScreenVisibleFrame()
+            let minSize = PanelGeometry.minSize(for: activeMode)
+            p.minSize = minSize
+            let defaultSize = PanelGeometry.defaultSize(for: activeMode)
+            let defaultFrame = CGRect(
+                x: screenFrame.maxX - defaultSize.width - PanelGeometry.screenMargin,
+                y: screenFrame.maxY - defaultSize.height - PanelGeometry.screenMargin,
+                width: defaultSize.width,
+                height: defaultSize.height
+            )
+            p.setFrame(defaultFrame, display: true, animate: false)
+        }
+        onLayoutChangedHandler?(nil, nil, nil)
     }
 
     public func setPrivacyMode(_ enabled: Bool) {
@@ -135,16 +198,31 @@ public final class PanelController {
             return existing
         }
 
-        let initialWidth = activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth
-        let initialHeight = activeMode == .gemini ? PanelGeometry.geminiWebHeight : PanelGeometry.minHeight
-        let defaultFrame = PanelGeometry.frame(
-            contentHeight: initialHeight,
-            visibleFrame: currentScreenVisibleFrame(),
-            width: initialWidth
+        let minSize = PanelGeometry.minSize(for: activeMode)
+        let targetSize: CGSize
+        if activeMode == .gemini {
+            targetSize = (shouldRestoreLayout ? lastGeminiSize : nil) ?? PanelGeometry.defaultSize(for: .gemini)
+        } else {
+            targetSize = (shouldRestoreLayout ? lastDoomSize : nil) ?? PanelGeometry.defaultSize(for: .doom)
+        }
+
+        let screenFrame = currentScreenVisibleFrame()
+        let candidateOrigin = (shouldRestoreLayout ? userOrigin : nil) ?? CGPoint(
+            x: screenFrame.maxX - targetSize.width - PanelGeometry.screenMargin,
+            y: screenFrame.maxY - targetSize.height - PanelGeometry.screenMargin
+        )
+        let candidateFrame = CGRect(origin: candidateOrigin, size: targetSize)
+        let targetFrame = PanelGeometry.validateAndClampFrame(
+            candidate: candidateFrame,
+            allScreens: NSScreen.screens.map(\.visibleFrame),
+            defaultScreen: screenFrame,
+            minSize: minSize
         )
 
-        let newPanel = DoomPanel(contentRect: defaultFrame, sharingType: targetSharingType)
+        let newPanel = DoomPanel(contentRect: targetFrame, sharingType: targetSharingType)
         newPanel.sharingType = targetSharingType
+        newPanel.minSize = minSize
+        newPanel.delegate = self
         newPanel.onCancelOrClose = { [weak self] in
             guard let self = self else { return }
             if self.assistant?.isBusy == true {
@@ -155,12 +233,27 @@ public final class PanelController {
         }
         self.panel = newPanel
 
-        let rootView = PanelView(
+        let rootView = makePanelView()
+        let hosting = NSHostingView(rootView: rootView)
+        hosting.autoresizingMask = [.width, .height]
+        newPanel.contentView = hosting
+        self.hostingView = hosting
+
+        applyExclusionConfiguration()
+        return newPanel
+    }
+
+    private func makePanelView() -> PanelView {
+        PanelView(
             state: self.state,
             activeMode: self.activeMode,
+            currentTheme: self.currentTheme,
             geminiWebController: self.geminiWebController,
             onModeChanged: { [weak self] newMode in
                 self?.setMode(newMode)
+            },
+            onThemeChanged: { [weak self] newTheme in
+                self?.setTheme(newTheme)
             },
             onOpenInSafari: { [weak self] in
                 self?.onOpenInSafariHandler?()
@@ -182,14 +275,6 @@ public final class PanelController {
             onOpenSettings: { [weak self] in self?.onOpenSettingsHandler?() },
             onReviewPrivacy: { [weak self] in self?.onReviewPrivacyHandler?() }
         )
-
-        let hosting = NSHostingView(rootView: rootView)
-        hosting.autoresizingMask = [.width, .height]
-        newPanel.contentView = hosting
-        self.hostingView = hosting
-
-        applyExclusionConfiguration()
-        return newPanel
     }
 
     public func updateState(_ newState: PanelContentState) {
@@ -212,34 +297,7 @@ public final class PanelController {
     }
 
     private func updateHostingView() {
-        let rootView = PanelView(
-            state: self.state,
-            activeMode: self.activeMode,
-            geminiWebController: self.geminiWebController,
-            onModeChanged: { [weak self] newMode in
-                self?.setMode(newMode)
-            },
-            onOpenInSafari: { [weak self] in
-                self?.onOpenInSafariHandler?()
-            },
-            privacyStatusLine: (isPrivacyModeEnabled && !hideLocallyFallbackEnabled) ? "Exclusion requested; not confirmed for your sharing method. It may appear on your shared screen." : nil,
-            onChooseFallback: { [weak self] in
-                self?.setHideLocallyFallback(true)
-            },
-            onClose: { [weak self] in self?.handleClose() },
-            onCancel: { [weak self] in self?.handleCancel() },
-            onCopy: { [weak self] in
-                self?.assistant?.copyResponse()
-                self?.onCopyHandler?()
-            },
-            onRetry: { [weak self] in
-                self?.assistant?.retry()
-                self?.onRetryHandler?()
-            },
-            onOpenSettings: { [weak self] in self?.onOpenSettingsHandler?() },
-            onReviewPrivacy: { [weak self] in self?.onReviewPrivacyHandler?() }
-        )
-        hostingView?.rootView = rootView
+        hostingView?.rootView = makePanelView()
 
         if isPrivacyModeEnabled && hideLocallyFallbackEnabled {
             if isVisible {
@@ -248,58 +306,42 @@ public final class PanelController {
             return
         }
 
-        // If panel is already visible, adjust frame height anchored to top edge
-        if isVisible, let p = panel {
-            let currentVisible = currentScreenVisibleFrame()
-            let targetWidth = activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth
-            let targetHeight: CGFloat
-            if activeMode == .gemini {
-                targetHeight = PanelGeometry.geminiWebHeight
-            } else {
-                hostingView?.layoutSubtreeIfNeeded()
-                targetHeight = hostingView?.fittingSize.height ?? PanelGeometry.minHeight
-            }
-            let newFrame = PanelGeometry.frame(
-                contentHeight: targetHeight,
-                visibleFrame: currentVisible,
-                userOrigin: userOrigin ?? p.frame.origin,
-                width: targetWidth
-            )
-            p.setFrame(newFrame, display: true, animate: false)
-        }
         applyExclusionConfiguration()
     }
 
     public func show(deliberateUserAction: Bool = false) {
         if isPrivacyModeEnabled && hideLocallyFallbackEnabled && !deliberateUserAction {
-            // While Privacy Mode is enabled with explicit hide fallback, auto-show is suppressed
             return
         }
 
         let p = ensurePanelCreated()
         applyExclusionConfiguration()
 
-        // Calculate fitting height and target frame
-        let targetWidth = activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth
-        let targetHeight: CGFloat
+        let minSize = PanelGeometry.minSize(for: activeMode)
+        p.minSize = minSize
+
+        let targetSize: CGSize
         if activeMode == .gemini {
             _ = geminiWebController.ensureWebViewCreated()
-            targetHeight = PanelGeometry.geminiWebHeight
+            targetSize = (shouldRestoreLayout ? lastGeminiSize : nil) ?? PanelGeometry.defaultSize(for: .gemini)
         } else {
-            hostingView?.layoutSubtreeIfNeeded()
-            targetHeight = hostingView?.fittingSize.height ?? PanelGeometry.minHeight
+            targetSize = (shouldRestoreLayout ? lastDoomSize : nil) ?? PanelGeometry.defaultSize(for: .doom)
         }
+
         let screenFrame = currentScreenVisibleFrame()
-        let targetFrame = PanelGeometry.frame(
-            contentHeight: targetHeight,
-            visibleFrame: screenFrame,
-            userOrigin: userOrigin,
-            width: targetWidth
+        let candidateOrigin = (shouldRestoreLayout ? userOrigin : nil) ?? CGPoint(
+            x: screenFrame.maxX - targetSize.width - PanelGeometry.screenMargin,
+            y: screenFrame.maxY - targetSize.height - PanelGeometry.screenMargin
+        )
+        let candidateFrame = CGRect(origin: candidateOrigin, size: targetSize)
+        let targetFrame = PanelGeometry.validateAndClampFrame(
+            candidate: candidateFrame,
+            allScreens: NSScreen.screens.map(\.visibleFrame),
+            defaultScreen: screenFrame,
+            minSize: minSize
         )
 
         p.setFrame(targetFrame, display: true)
-
-        // Non-activating show: never steals focus, never makes key
         p.orderFrontRegardless()
         self.isVisible = true
         self.visibility = .visibleInteractive
@@ -307,7 +349,6 @@ public final class PanelController {
 
     public func hide() {
         guard let p = panel, isVisible else { return }
-        // Save origin if dragged by user
         if p.wasMovedByUser {
             self.userOrigin = p.frame.origin
         }
@@ -360,6 +401,54 @@ public final class PanelController {
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
+    }
+
+    // MARK: - NSWindowDelegate
+
+    public func windowDidMove(_ notification: Notification) {
+        guard let p = panel, p.wasMovedByUser else { return }
+        self.userOrigin = p.frame.origin
+        onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
+    }
+
+    public func windowDidResize(_ notification: Notification) {
+        guard let p = panel else { return }
+        self.userOrigin = p.frame.origin
+        if activeMode == .doom {
+            self.lastDoomSize = p.frame.size
+        } else {
+            self.lastGeminiSize = p.frame.size
+        }
+        onLayoutChangedHandler?(userOrigin, lastDoomSize, lastGeminiSize)
+    }
+
+    // MARK: - Screen Changes
+
+    private func installScreenChangeObserver() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleScreenParametersChanged()
+            }
+        }
+    }
+
+    private func handleScreenParametersChanged() {
+        guard let p = panel, isVisible else { return }
+        let minSize = PanelGeometry.minSize(for: activeMode)
+        let clamped = PanelGeometry.validateAndClampFrame(
+            candidate: p.frame,
+            allScreens: NSScreen.screens.map(\.visibleFrame),
+            defaultScreen: currentScreenVisibleFrame(),
+            minSize: minSize
+        )
+        if clamped != p.frame {
+            p.setFrame(clamped, display: true, animate: false)
+            self.userOrigin = clamped.origin
+        }
     }
 }
 #endif

@@ -222,3 +222,4 @@ struct ControlCenterViewModelTests {
         #expect(model.analyticsSummary?.totalRequests == 0)
     }
 }
+

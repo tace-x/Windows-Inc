@@ -84,6 +84,10 @@ public final class MainWindowModel {
         public let clearAnalyticsAction: @Sendable () async -> Void
         public let runDiagnosticsAction: @Sendable () async -> DiagnosticsReport
 
+        // Phase 4.1 additions: Workspace & Appearance
+        public let setThemeAction: (@MainActor (AppTheme) -> Void)?
+        public let resetLayoutAction: (@MainActor () -> Void)?
+
         public init(
             permissions: any PermissionChecking,
             preferences: any PreferencesStoring,
@@ -120,7 +124,9 @@ public final class MainWindowModel {
             fetchAnalyticsSummaryAction: (@Sendable (AnalyticsTimeFilter) async -> AnalyticsSummary)? = nil,
             fetchRoutingEventsAction: (@Sendable () async -> [RoutingEvent])? = nil,
             clearAnalyticsAction: (@Sendable () async -> Void)? = nil,
-            runDiagnosticsAction: (@Sendable () async -> DiagnosticsReport)? = nil
+            runDiagnosticsAction: (@Sendable () async -> DiagnosticsReport)? = nil,
+            setThemeAction: (@MainActor (AppTheme) -> Void)? = nil,
+            resetLayoutAction: (@MainActor () -> Void)? = nil
         ) {
             self.permissions = permissions
             self.preferences = preferences
@@ -134,6 +140,8 @@ public final class MainWindowModel {
             self.setPrivacyModeAction = setPrivacyModeAction
             self.setHideLocallyFallbackAction = setHideLocallyFallbackAction
             self.selfTestAction = selfTestAction
+            self.setThemeAction = setThemeAction
+            self.resetLayoutAction = resetLayoutAction
 
             self.providerKeyStatusProvider = providerKeyStatusProvider ?? { provider in
                 if provider == .gemini {
@@ -239,6 +247,10 @@ public final class MainWindowModel {
     public var providerPriority: [ProviderID] = ProviderID.defaultPriority
     public var isFailoverEnabled: Bool = true
 
+    // Workspace & Theme state
+    public var appTheme: AppTheme = .dark
+    public var restorePanelLayout: Bool = true
+
     // AI Control Center Section
     public enum ControlCenterSection: String, CaseIterable, Identifiable, Sendable {
         case overview = "Overview"
@@ -249,6 +261,7 @@ public final class MainWindowModel {
         case diagnostics = "Diagnostics"
         case geminiWeb = "Gemini Web"
         case autonomous = "Autonomous"
+        case workspace = "Workspace"
 
         public var id: String { rawValue }
 
@@ -262,6 +275,7 @@ public final class MainWindowModel {
             case .diagnostics: return "stethoscope"
             case .geminiWeb: return "globe"
             case .autonomous: return "brain.head.profile"
+            case .workspace: return "macwindow.on.rectangle"
             }
         }
     }
@@ -322,6 +336,8 @@ public final class MainWindowModel {
         self.isGeminiWebEnabled = dependencies.preferences.isGeminiWebEnabled
         self.isAutonomousEnabled = dependencies.preferences.isAutonomousIntelligenceEnabled
         self.autonomousLimits = dependencies.preferences.autonomousLimits
+        self.appTheme = dependencies.preferences.appTheme
+        self.restorePanelLayout = dependencies.preferences.restorePanelLayout
 
         var initialStates: [ProviderID: ProviderCardState] = [:]
         for provider in ProviderID.allCases {
@@ -369,6 +385,8 @@ public final class MainWindowModel {
         self.isGeminiWebEnabled = dependencies.preferences.isGeminiWebEnabled
         self.isAutonomousEnabled = dependencies.preferences.isAutonomousIntelligenceEnabled
         self.autonomousLimits = dependencies.preferences.autonomousLimits
+        self.appTheme = dependencies.preferences.appTheme
+        self.restorePanelLayout = dependencies.preferences.restorePanelLayout
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
         self.privacyState.windowExclusionApplied = currentPrivacy
@@ -770,6 +788,25 @@ public final class MainWindowModel {
     public func setAutonomousEnabled(_ enabled: Bool) {
         self.isAutonomousEnabled = enabled
         dependencies.preferences.isAutonomousIntelligenceEnabled = enabled
+    }
+
+    public func setAppTheme(_ theme: AppTheme) {
+        self.appTheme = theme
+        dependencies.preferences.appTheme = theme
+        DoomTheme.currentTheme = theme
+        dependencies.setThemeAction?(theme)
+    }
+
+    public func setRestorePanelLayout(_ restore: Bool) {
+        self.restorePanelLayout = restore
+        dependencies.preferences.restorePanelLayout = restore
+    }
+
+    public func resetPanelLayout() {
+        dependencies.resetLayoutAction?()
+        dependencies.preferences.lastPanelOrigin = nil
+        dependencies.preferences.lastDoomPanelSize = nil
+        dependencies.preferences.lastGeminiPanelSize = nil
     }
 
     public func updateAutonomousLimits(_ limits: TaskPlanLimits) {

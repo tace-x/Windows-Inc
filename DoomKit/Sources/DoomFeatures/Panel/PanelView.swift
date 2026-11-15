@@ -46,8 +46,10 @@ public enum PanelContentState: Equatable, Sendable {
 public struct PanelView: View {
     public let state: PanelContentState
     public let activeMode: PanelMode
+    public let currentTheme: AppTheme
     public let geminiWebController: GeminiWebController?
     public let onModeChanged: ((PanelMode) -> Void)?
+    public let onThemeChanged: ((AppTheme) -> Void)?
     public let onOpenInSafari: (() -> Void)?
     public let privacyStatusLine: String?
     public let onChooseFallback: (() -> Void)?
@@ -64,8 +66,10 @@ public struct PanelView: View {
     public init(
         state: PanelContentState,
         activeMode: PanelMode = .doom,
+        currentTheme: AppTheme = .dark,
         geminiWebController: GeminiWebController? = nil,
         onModeChanged: ((PanelMode) -> Void)? = nil,
+        onThemeChanged: ((AppTheme) -> Void)? = nil,
         onOpenInSafari: (() -> Void)? = nil,
         privacyStatusLine: String? = nil,
         onChooseFallback: (() -> Void)? = nil,
@@ -78,8 +82,10 @@ public struct PanelView: View {
     ) {
         self.state = state
         self.activeMode = activeMode
+        self.currentTheme = currentTheme
         self.geminiWebController = geminiWebController
         self.onModeChanged = onModeChanged
+        self.onThemeChanged = onThemeChanged
         self.onOpenInSafari = onOpenInSafari
         self.privacyStatusLine = privacyStatusLine
         self.onChooseFallback = onChooseFallback
@@ -98,7 +104,7 @@ public struct PanelView: View {
                 .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
-                // Header (32 pt height)
+                // Header (32 pt height) with designated window drag handle
                 headerView
                     .frame(height: 32)
                     .padding(.horizontal, DoomTheme.Spacing.m)
@@ -110,16 +116,23 @@ public struct PanelView: View {
 
                 #if canImport(WebKit) && canImport(AppKit)
                 if activeMode == .gemini, let controller = geminiWebController {
-                    GeminiWebView(controller: controller, onOpenInSafari: onOpenInSafari)
-                        .frame(
-                            width: PanelGeometry.geminiWebWidth,
-                            height: PanelGeometry.geminiWebHeight - 33
-                        )
+                    GeminiWebView(
+                        controller: controller,
+                        onOpenInSafari: onOpenInSafari,
+                        onCopyHandoff: { text in
+                            let pb = NSPasteboard.general
+                            pb.clearContents()
+                            pb.setString(text, forType: .string)
+                        }
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     doomContentBody
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 #else
                 doomContentBody
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
             }
         }
@@ -139,8 +152,8 @@ public struct PanelView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
         )
-        .frame(width: activeMode == .gemini ? PanelGeometry.geminiWebWidth : PanelGeometry.defaultWidth)
-        .preferredColorScheme(.dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(currentTheme == .dark ? .dark : .light)
         .onKeyPress(.escape) {
             handleEscape()
             return .handled
@@ -223,6 +236,20 @@ public struct PanelView: View {
 
             Spacer()
 
+            // Dynamic Theme Switcher
+            Button(action: {
+                let nextTheme: AppTheme = (currentTheme == .dark ? .light : .dark)
+                onThemeChanged?(nextTheme)
+            }) {
+                Image(systemName: currentTheme == .dark ? "sun.max" : "moon.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DoomTheme.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Switch to \(currentTheme == .dark ? "Light" : "Dark") mode")
+
             Button(action: handleCloseButton) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
@@ -233,6 +260,7 @@ public struct PanelView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(isBusy ? "Cancel" : "Close")
         }
+        .background(WindowDragHandle())
     }
 
     private var isBusy: Bool {
@@ -278,7 +306,7 @@ public struct PanelView: View {
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 80, maxHeight: 400)
+            .frame(minHeight: 80, maxHeight: .infinity)
 
         case .failed(let presentation, let cooldownSeconds):
             failedContentView(presentation: presentation, cooldownSeconds: cooldownSeconds)

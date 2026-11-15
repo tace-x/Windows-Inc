@@ -19,3 +19,4 @@ public protocol OperationalAnalyticsTracking: Sendable {
     /// Clears all recorded analytics and routing events.
     func clear() async
 }
+

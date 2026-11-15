@@ -39,3 +39,4 @@ public struct OperationalEvent: Equatable, Sendable, Codable, Identifiable {
         self.tokenUsage = tokenUsage
     }
 }
+

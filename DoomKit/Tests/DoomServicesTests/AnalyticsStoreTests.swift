@@ -227,3 +227,4 @@ struct AnalyticsStoreTests {
         }
     }
 }
+

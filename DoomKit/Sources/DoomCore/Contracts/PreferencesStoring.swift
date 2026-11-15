@@ -11,6 +11,11 @@ public protocol PreferencesStoring: Sendable {
     var isGeminiWebEnabled: Bool { get nonmutating set }
     var isAutonomousIntelligenceEnabled: Bool { get nonmutating set }
     var autonomousLimits: TaskPlanLimits { get nonmutating set }
+    var appTheme: AppTheme { get nonmutating set }
+    var restorePanelLayout: Bool { get nonmutating set }
+    var lastPanelOrigin: PanelPoint? { get nonmutating set }
+    var lastDoomPanelSize: PanelSize? { get nonmutating set }
+    var lastGeminiPanelSize: PanelSize? { get nonmutating set }
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration
     func saveProviderConfiguration(_ configuration: ProviderConfiguration)
 }
@@ -48,6 +53,31 @@ extension PreferencesStoring {
 
     public var autonomousLimits: TaskPlanLimits {
         get { .default }
+        nonmutating set {}
+    }
+
+    public var appTheme: AppTheme {
+        get { .dark }
+        nonmutating set {}
+    }
+
+    public var restorePanelLayout: Bool {
+        get { true }
+        nonmutating set {}
+    }
+
+    public var lastPanelOrigin: PanelPoint? {
+        get { nil }
+        nonmutating set {}
+    }
+
+    public var lastDoomPanelSize: PanelSize? {
+        get { nil }
+        nonmutating set {}
+    }
+
+    public var lastGeminiPanelSize: PanelSize? {
+        get { nil }
         nonmutating set {}
     }
 

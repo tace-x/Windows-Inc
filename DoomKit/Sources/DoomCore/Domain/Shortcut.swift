@@ -8,6 +8,7 @@ public enum ActivationOrigin: Equatable, Sendable {
 public enum ShortcutEvent: Equatable, Sendable {
     case activate(origin: ActivationOrigin)
     case togglePanel
+    case geminiHandoff
 }
 
 public enum ActivationShortcutState: Equatable, Sendable {

@@ -16,6 +16,11 @@ private struct AppPreferences: PreferencesStoring {
     private let isGeminiWebEnabledKey = "isGeminiWebEnabled"
     private let isAutonomousEnabledKey = "isAutonomousIntelligenceEnabled"
     private let autonomousLimitsKey = "autonomousPlanLimits"
+    private let appThemeKey = "appTheme"
+    private let restorePanelLayoutKey = "restorePanelLayout"
+    private let lastPanelOriginKey = "lastPanelOrigin"
+    private let lastDoomPanelSizeKey = "lastDoomPanelSize"
+    private let lastGeminiPanelSizeKey = "lastGeminiPanelSize"
     private let providerConfigPrefix = "providerConfig_"
 
     var privacyNoticeAcknowledgedVersion: Int {
@@ -128,6 +133,82 @@ private struct AppPreferences: PreferencesStoring {
         nonmutating set {
             if let data = try? JSONEncoder().encode(newValue) {
                 UserDefaults.standard.set(data, forKey: autonomousLimitsKey)
+            }
+        }
+    }
+
+    var appTheme: AppTheme {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: appThemeKey),
+                  let theme = AppTheme(rawValue: raw) else {
+                return .dark
+            }
+            return theme
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: appThemeKey)
+        }
+    }
+
+    var restorePanelLayout: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: restorePanelLayoutKey) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: restorePanelLayoutKey)
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue, forKey: restorePanelLayoutKey)
+        }
+    }
+
+    var lastPanelOrigin: PanelPoint? {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: lastPanelOriginKey),
+                  let point = try? JSONDecoder().decode(PanelPoint.self, from: data) else {
+                return nil
+            }
+            return point
+        }
+        nonmutating set {
+            if let value = newValue, let data = try? JSONEncoder().encode(value) {
+                UserDefaults.standard.set(data, forKey: lastPanelOriginKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: lastPanelOriginKey)
+            }
+        }
+    }
+
+    var lastDoomPanelSize: PanelSize? {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: lastDoomPanelSizeKey),
+                  let size = try? JSONDecoder().decode(PanelSize.self, from: data) else {
+                return nil
+            }
+            return size
+        }
+        nonmutating set {
+            if let value = newValue, let data = try? JSONEncoder().encode(value) {
+                UserDefaults.standard.set(data, forKey: lastDoomPanelSizeKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: lastDoomPanelSizeKey)
+            }
+        }
+    }
+
+    var lastGeminiPanelSize: PanelSize? {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: lastGeminiPanelSizeKey),
+                  let size = try? JSONDecoder().decode(PanelSize.self, from: data) else {
+                return nil
+            }
+            return size
+        }
+        nonmutating set {
+            if let value = newValue, let data = try? JSONEncoder().encode(value) {
+                UserDefaults.standard.set(data, forKey: lastGeminiPanelSizeKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: lastGeminiPanelSizeKey)
             }
         }
     }
@@ -254,8 +335,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let controller = PanelController(assistant: assistant)
         controller.activeMode = prefs.activePanelMode
+        controller.currentTheme = prefs.appTheme
+        controller.shouldRestoreLayout = prefs.restorePanelLayout
+        if prefs.restorePanelLayout {
+            if let origin = prefs.lastPanelOrigin {
+                controller.userOrigin = CGPoint(x: origin.x, y: origin.y)
+            }
+            if let doomSize = prefs.lastDoomPanelSize {
+                controller.lastDoomSize = CGSize(width: doomSize.width, height: doomSize.height)
+            }
+            if let geminiSize = prefs.lastGeminiPanelSize {
+                controller.lastGeminiSize = CGSize(width: geminiSize.width, height: geminiSize.height)
+            }
+        }
         controller.onModeChangedHandler = { [prefs] newMode in
             prefs.activePanelMode = newMode
+        }
+        controller.onLayoutChangedHandler = { [prefs] origin, doomSize, geminiSize in
+            if let origin = origin {
+                prefs.lastPanelOrigin = PanelPoint(x: Double(origin.x), y: Double(origin.y))
+            } else {
+                prefs.lastPanelOrigin = nil
+            }
+            if let doomSize = doomSize {
+                prefs.lastDoomPanelSize = PanelSize(width: Double(doomSize.width), height: Double(doomSize.height))
+            } else {
+                prefs.lastDoomPanelSize = nil
+            }
+            if let geminiSize = geminiSize {
+                prefs.lastGeminiPanelSize = PanelSize(width: Double(geminiSize.width), height: Double(geminiSize.height))
+            } else {
+                prefs.lastGeminiPanelSize = nil
+            }
         }
         controller.onOpenInSafariHandler = {
             NSWorkspace.shared.open(GeminiWebController.geminiURL)
@@ -394,12 +505,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     bundleIdentifier: loadedContext.configuration.bundleIdentifier,
                     operatingSystemVersion: ProcessInfo.processInfo.operatingSystemVersionString
                 )
+            },
+            setThemeAction: { [weak controller] newTheme in
+                controller?.setTheme(newTheme)
+            },
+            resetLayoutAction: { [weak controller] in
+                controller?.resetLayout()
             }
         )
 
         self.mainWindowModel = MainWindowModel(context: loadedContext, dependencies: dependencies)
 
         super.init()
+
+        controller.onThemeChangedHandler = { [prefs, weak self] newTheme in
+            prefs.appTheme = newTheme
+            self?.mainWindowModel.appTheme = newTheme
+            self?.nativeMainWindow?.appearance = NSAppearance(named: newTheme == .dark ? .darkAqua : .aqua)
+        }
 
         controller.onOpenSettingsHandler = { [weak self] in
             self?.openMainWindow()
@@ -506,14 +629,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         writeLine("=== END DIAGNOSTICS ===")
     }
 
+    @ObservationIgnored private var lastHandoffInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private let handoffDebounceDuration: Duration = .milliseconds(300)
+
     func handleShortcutEvent(_ event: ShortcutEvent) {
         switch event {
         case .activate(let origin):
             lifecycleLogger.notice("Shortcut event received: activate (origin=\(origin == .chord ? "chord" : "menu", privacy: .public))")
+            panelController.setMode(.doom)
             handleAskSelection(origin: origin)
         case .togglePanel:
             lifecycleLogger.notice("Shortcut event received: togglePanel")
             togglePanel()
+        case .geminiHandoff:
+            lifecycleLogger.notice("Shortcut event received: geminiHandoff")
+            handleGeminiHandoff()
+        }
+    }
+
+    func handleGeminiHandoff() {
+        let now = ContinuousClock.now
+        guard now - lastHandoffInstant >= handoffDebounceDuration else {
+            lifecycleLogger.notice("Ignoring duplicate gemini handoff event within debounce window")
+            return
+        }
+        lastHandoffInstant = now
+
+        Task { @MainActor in
+            let textToHandoff: String
+            do {
+                let selected = try await self.textAcquirer.acquireSelection(
+                    copyFallbackEnabled: self.preferences.copyFallbackEnabled
+                )
+                textToHandoff = selected.value
+            } catch {
+                self.lifecycleLogger.warning("Selection acquisition for Gemini Handoff failed: \(error.localizedDescription, privacy: .public)")
+                textToHandoff = ""
+            }
+
+            self.panelController.setMode(.gemini)
+            if !textToHandoff.isEmpty {
+                self.panelController.geminiWebController.prepareHandoff(text: textToHandoff)
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.setString(textToHandoff, forType: .string)
+            }
+            self.panelController.show(deliberateUserAction: true)
         }
     }
 
@@ -579,7 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.maxSize = NSSize(width: 1000, height: CGFloat.greatestFiniteMagnitude)
         window.center()
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSAppearance(named: preferences.appTheme == .dark ? .darkAqua : .aqua)
         let hosting = NSHostingView(
             rootView: MainWindowView(
                 model: mainWindowModel,

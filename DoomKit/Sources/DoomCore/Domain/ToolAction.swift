@@ -21,3 +21,4 @@ public struct ToolAction: Identifiable, Sendable, Equatable {
         self.requiredParameters = requiredParameters
     }
 }
+

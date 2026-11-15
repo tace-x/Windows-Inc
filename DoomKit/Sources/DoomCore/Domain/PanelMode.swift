@@ -14,3 +14,4 @@ public enum PanelMode: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 }
+

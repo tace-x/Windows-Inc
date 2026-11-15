@@ -36,3 +36,4 @@ public struct RoutingEvent: Equatable, Sendable, Codable, Identifiable {
         attemptedProviders.count > 1
     }
 }
+

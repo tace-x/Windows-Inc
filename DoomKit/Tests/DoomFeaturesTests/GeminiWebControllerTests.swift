@@ -34,5 +34,32 @@ struct GeminiWebControllerTests {
         await controller.clearSession()
         #expect(controller.lastErrorMessage == nil)
     }
+
+    @MainActor
+    @Test("GeminiWebController prepareHandoff sets pending text and validates limits")
+    func testPrepareHandoff() {
+        let controller = GeminiWebController()
+        #expect(controller.isHandoffReady == false)
+
+        // Empty text ignored
+        controller.prepareHandoff(text: "   \n  ")
+        #expect(controller.isHandoffReady == false)
+
+        // Valid text
+        controller.prepareHandoff(text: "  Hello Gemini Web!  ")
+        #expect(controller.isHandoffReady == true)
+        #expect(controller.pendingHandoffText == "Hello Gemini Web!")
+
+        // Clear handoff
+        controller.clearHandoff()
+        #expect(controller.isHandoffReady == false)
+        #expect(controller.pendingHandoffText == nil)
+
+        // Text exceeding 20,000 chars is capped at 20,000
+        let longText = String(repeating: "A", count: 25_000)
+        controller.prepareHandoff(text: longText)
+        #expect(controller.pendingHandoffText?.count == 20_000)
+    }
 }
 #endif
+

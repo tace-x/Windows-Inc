@@ -24,6 +24,33 @@ public final class GeminiWebController: NSObject, WKNavigationDelegate, WKUIDele
     public var currentURL: URL? = geminiURL
     public var lastErrorMessage: String? = nil
     public var isRestrictedOrBlocked: Bool = false
+    public var pendingHandoffText: String? = nil
+
+    public var isHandoffReady: Bool {
+        pendingHandoffText != nil
+    }
+
+    public func prepareHandoff(text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        self.pendingHandoffText = String(trimmed.prefix(20_000))
+        _ = ensureWebViewCreated()
+        focusComposer()
+    }
+
+    public func clearHandoff() {
+        self.pendingHandoffText = nil
+    }
+
+    public func focusComposer() {
+        let script = """
+        (function() {
+            var el = document.querySelector('div[contenteditable="true"], textarea, rich-textarea');
+            if (el) { el.focus(); }
+        })();
+        """
+        webView?.evaluateJavaScript(script, completionHandler: nil)
+    }
 
     @ObservationIgnored private var dataStore: WKWebsiteDataStore?
 
