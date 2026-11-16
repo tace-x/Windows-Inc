@@ -1,6 +1,9 @@
 import SwiftUI
 import DoomCore
 
+/// Complete Cinematic Cyber Intelligence Dashboard for DOOM OS.
+/// Features a holographic central intelligence core, horizontal provider pipeline,
+/// 5 holographic metrics cards, 5 quick access command buttons, and real-time operational telemetry.
 @MainActor
 public struct CyberOverviewView: View {
     @Bindable public var model: MainWindowModel
@@ -10,322 +13,268 @@ public struct CyberOverviewView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
-            // 1. Intelligence Status Card
-            intelligenceStatusCard
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            // 1. Centerpiece: Holographic Central Intelligence Core & Engine Status
+            centralIntelligenceHUD
 
-            // 2. System Overview Telemetry Grid
-            systemOverviewGrid
+            // 2. Futuristic Provider Priority Routing Pipeline
+            ProviderPriorityPipelineView(model: model)
 
-            // 3. Quick Access Neural Grid
-            quickAccessGrid
+            // 3. Five Holographic Metrics Cards
+            CyberMetricsGrid(model: model)
 
-            // 4. Recent Operational Activity Timeline
-            recentActivityCard
+            // 4. Five Quick Access Command Buttons
+            quickAccessCommandsBar
+
+            // 5. Large Operational Telemetry & Activity Monitor
+            operationalActivitySection
         }
     }
 
-    private var intelligenceStatusCard: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-            HStack(alignment: .top) {
+    // MARK: - 1. Central Intelligence Core HUD
+
+    private var centralIntelligenceHUD: some View {
+        HStack(spacing: DoomTheme.Spacing.l) {
+            // Rotating Holographic Core
+            HolographicIntelligenceCoreView(diameter: 180)
+                .padding(.vertical, 4)
+
+            // Intelligence Status Specifications
+            VStack(alignment: .leading, spacing: 10) {
+                // Header Tag
+                HStack(spacing: 6) {
+                    Text("// SYS.CORE.01")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
+
+                    Text("·")
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+
+                    Text("DOOM INTELLIGENCE ENGINE")
+                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                        .tracking(2.0)
+                        .foregroundStyle(Color.white)
+                }
+
+                // Status Badge & Failover Arm Status
+                HStack(spacing: 8) {
+                    // System Status
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(model.status == .ready ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber)
+                            .frame(width: 6, height: 6)
+                            .shadow(
+                                color: (model.status == .ready ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.8),
+                                radius: 4
+                            )
+
+                        Text("SYSTEM STATUS: \(model.status == .ready ? "OPERATIONAL" : "ATTENTION NEEDED")")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(model.status == .ready ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        (model.status == .ready ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.12)
+                    )
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                (model.status == .ready ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.35),
+                                lineWidth: 1
+                            )
+                    )
+
+                    // Failover Badge
+                    HStack(spacing: 5) {
+                        Image(systemName: "shield.checkered")
+                            .font(.system(size: 10))
+
+                        Text(model.isFailoverEnabled ? "FAILOVER ENGINE: ARMED" : "FAILOVER: STANDBY")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(model.isFailoverEnabled ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        (model.isFailoverEnabled ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel).opacity(0.12)
+                    )
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                (model.isFailoverEnabled ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel).opacity(0.3),
+                                lineWidth: 1
+                            )
+                    )
+                }
+
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+
+                // Provider and Model Readout
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Circle()
-                            .fill(Color(red: 0.06, green: 0.72, blue: 0.51))
-                            .frame(width: 8, height: 8)
+                        Text("ACTIVE PRIMARY:")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
 
-                        Text("INTELLIGENCE ENGINE STATUS")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .tracking(2.0)
-                            .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
-
-                        Text("·")
-                            .foregroundStyle(DoomTheme.steel)
-
-                        Text(model.statusText.uppercased())
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text(model.activeProviderID.displayName.uppercased())
+                            .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.electricCyan)
                     }
 
-                    Text("Active Primary: \(model.activeProviderID.displayName) · Model: \(model.providerStates[model.activeProviderID]?.config.selectedModel ?? model.modelInput)")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(DoomTheme.textPrimary)
-                }
+                    HStack(spacing: 6) {
+                        Text("DEPLOYED MODEL:")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
 
-                Spacer()
-
-                // Failover Badge
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.system(size: 11))
-                    Text(model.isFailoverEnabled ? "FAILOVER ENGINE ARMED" : "FAILOVER STANDBY")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                }
-                .foregroundStyle(model.isFailoverEnabled ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.warning)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    (model.isFailoverEnabled ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.warning).opacity(0.12)
-                )
-                .clipShape(Capsule())
-                .overlay(
-                    Capsule()
-                        .stroke(
-                            (model.isFailoverEnabled ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.warning).opacity(0.3),
-                            lineWidth: 1
-                        )
-                )
-            }
-
-            Divider().background(DoomTheme.separator)
-
-            // Current Priority Stack
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-                Text("CURRENT PROVIDER PRIORITY STACK")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textTertiary)
-
-                HStack(spacing: DoomTheme.Spacing.s) {
-                    ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
-                        let isPrimary = (index == 0)
-                        let hasKey = model.providerStates[provider]?.hasKey ?? false
-
-                        HStack(spacing: 6) {
-                            Text("\(index + 1)")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundStyle(isPrimary ? DoomTheme.primaryButtonText : DoomTheme.textPrimary)
-                                .frame(width: 16, height: 16)
-                                .background(isPrimary ? DoomTheme.accent : DoomTheme.control)
-                                .clipShape(Circle())
-
-                            Text(provider.displayName)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(hasKey ? DoomTheme.textPrimary : DoomTheme.textTertiary)
-
-                            Circle()
-                                .fill(hasKey ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.warning)
-                                .frame(width: 6, height: 6)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(DoomTheme.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-
-                        if index < model.providerPriority.count - 1 {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(DoomTheme.steel)
-                        }
+                        let activeModel = model.providerStates[model.activeProviderID]?.config.selectedModel ?? model.activeProviderID.defaultModelID
+                        Text(activeModel)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Color.white)
                     }
-                    Spacer()
+                }
+
+                // Security & Privacy Telemetry Tags
+                HStack(spacing: 12) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                        Text("ZERO PROMPT RETENTION")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    }
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "eye.slash.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(DoomCyberTheme.electricCyan)
+                        Text("WINDOW EXCLUSION ARMED")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    }
                 }
             }
+
+            Spacer()
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 12, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 
-    private var systemOverviewGrid: some View {
-        let configuredCount = ProviderID.allCases.filter { model.providerStates[$0]?.hasKey == true }.count
-        let enabledCount = ProviderID.allCases.filter { model.providerStates[$0]?.config.isEnabled == true }.count
-        let successCount = model.analyticsSummary?.successfulRequests ?? 0
-        let totalCount = model.analyticsSummary?.totalRequests ?? 0
-        let failedCount = max(0, totalCount - successCount)
-        let failovers = model.recentRoutingEvents.filter { $0.didFailover }.count
+    // MARK: - 4. Quick Access Commands
 
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: DoomTheme.Spacing.m)], spacing: DoomTheme.Spacing.m) {
-            overviewKpiCard(
-                title: "Configured Providers",
-                value: "\(configuredCount) / \(ProviderID.allCases.count)",
-                subtitle: "Stored in Keychain",
-                icon: "server.rack",
-                accentColor: Color(red: 0.06, green: 0.72, blue: 0.51)
-            )
-
-            overviewKpiCard(
-                title: "Enabled Providers",
-                value: "\(enabledCount) Active",
-                subtitle: "Ready in priority pool",
-                icon: "bolt.fill",
-                accentColor: Color(red: 0.06, green: 0.72, blue: 0.51)
-            )
-
-            overviewKpiCard(
-                title: "Successful Requests",
-                value: "\(successCount)",
-                subtitle: totalCount > 0 ? "\(Int(Double(successCount) / Double(totalCount) * 100))% success rate" : "No requests yet",
-                icon: "checkmark.shield.fill",
-                accentColor: Color(red: 0.06, green: 0.72, blue: 0.51)
-            )
-
-            overviewKpiCard(
-                title: "Failed Requests",
-                value: "\(failedCount)",
-                subtitle: failedCount > 0 ? "Rate limits / network" : "Zero errors",
-                icon: "exclamationmark.octagon.fill",
-                accentColor: failedCount > 0 ? DoomTheme.warning : DoomTheme.steel
-            )
-
-            overviewKpiCard(
-                title: "Recent Failovers",
-                value: "\(failovers)",
-                subtitle: "Automatic recoveries",
-                icon: "arrow.triangle.branch",
-                accentColor: failovers > 0 ? Color(red: 0.25, green: 0.60, blue: 0.95) : DoomTheme.steel
-            )
-        }
-    }
-
-    private func overviewKpiCard(
-        title: String,
-        value: String,
-        subtitle: String,
-        icon: String,
-        accentColor: Color
-    ) -> some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
+    private var quickAccessCommandsBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title)
+                Text("QUICK ACCESS COMMANDS // NEURAL ROUTING")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textTertiary)
-                    .lineLimit(1)
+                    .tracking(1.8)
+                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
 
                 Spacer()
-
-                Image(systemName: icon)
-                    .font(.system(size: 11))
-                    .foregroundStyle(accentColor)
             }
-
-            Text(value)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(DoomTheme.textPrimary)
-
-            Text(subtitle)
-                .font(.system(size: 10))
-                .foregroundStyle(DoomTheme.textSecondary)
-                .lineLimit(1)
-        }
-        .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
-    }
-
-    private var quickAccessGrid: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-            Text("QUICK ACCESS COMMANDS")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.textTertiary)
 
             HStack(spacing: DoomTheme.Spacing.s) {
-                quickActionButton(
+                quickAccessButton(
                     title: "Manage Providers",
                     icon: "server.rack",
                     section: .providers
                 )
 
-                quickActionButton(
+                quickAccessButton(
                     title: "Model Library",
                     icon: "cpu",
                     section: .modelLibrary
                 )
 
-                quickActionButton(
+                quickAccessButton(
                     title: "Permissions",
                     icon: "lock.shield",
                     section: .permissions
                 )
 
-                quickActionButton(
+                quickAccessButton(
                     title: "Diagnostics",
-                    icon: "stethoscope",
+                    icon: "waveform.path.ecg",
                     section: .diagnostics
                 )
 
-                quickActionButton(
+                quickAccessButton(
                     title: "Shortcuts",
                     icon: "command",
                     section: .settings
                 )
             }
         }
-        .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surface.opacity(0.6))
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.2), lineWidth: 1)
-        )
     }
 
-    private func quickActionButton(
+    private func quickAccessButton(
         title: String,
         icon: String,
         section: MainWindowModel.ControlCenterSection
     ) -> some View {
-        Button(action: {
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                model.setControlCenterSection(section)
+        QuickCommandButton(
+            title: title,
+            icon: icon,
+            action: {
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    model.setControlCenterSection(section)
+                }
             }
-        }) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
-
-                Text(title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(DoomTheme.textPrimary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 8)
-            .background(DoomTheme.control)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Go to \(title)")
+        )
     }
 
-    private var recentActivityCard: some View {
+    // MARK: - 5. Operational Activity Monitor
+
+    private var operationalActivitySection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-            HStack {
-                Text("RECENT OPERATIONAL ACTIVITY")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textTertiary)
+            // Header with Waveform Visualizer
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(DoomCyberTheme.electricCyan)
+                            .frame(width: 5, height: 5)
+                            .shadow(color: DoomCyberTheme.electricCyan, radius: 3)
+
+                        Text("OPERATIONAL ACTIVITY // TELEMETRY STREAM")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(1.8)
+                            .foregroundStyle(Color.white)
+                    }
+
+                    Text("STRICT PRIVACY: SYSTEM METRICS & ROUTING LATENCY ONLY")
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                }
 
                 Spacer()
 
-                Text("STRICT PRIVACY: TELEMETRY ONLY")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
+                // Animated Holographic Waveform
+                HolographicWaveformView(height: 26, isTransmitting: true)
+                    .frame(width: 140)
             }
 
+            Divider().background(DoomCyberTheme.electricCyan.opacity(0.18))
+
+            // Routing Events Stream
             if model.recentRoutingEvents.isEmpty {
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 20))
-                        .foregroundStyle(DoomTheme.steel)
-                    Text("No operational telemetry recorded yet.")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(DoomTheme.textSecondary)
-                    Text("Routing decisions, latency records, and failover actions will appear here in real-time.")
+                        .font(.system(size: 24))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel.opacity(0.6))
+
+                    Text("NO OPERATIONAL EVENTS LOGGED")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+
+                    Text("Live neural routing decisions, latency logs, and automatic failovers will stream here in real time.")
                         .font(.system(size: 10))
-                        .foregroundStyle(DoomTheme.textTertiary)
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DoomTheme.Spacing.l)
@@ -333,45 +282,104 @@ public struct CyberOverviewView: View {
                 VStack(spacing: 6) {
                     ForEach(model.recentRoutingEvents.prefix(5)) { event in
                         let providerName = event.winningProvider?.displayName ?? event.initialProvider.displayName
-                        let description = event.didFailover ? "Recovered via Failover" : (event.isSuccess ? "Direct Request" : "Halted / Unavailable")
-                        let latency = Int(event.durationSeconds * 1000)
+                        let statusText = event.didFailover ? "FAILOVER RECOVERED" : (event.isSuccess ? "DIRECT ROUTE" : "HALTED")
+                        let latencyMs = Int(event.durationSeconds * 1000)
+                        let statusColor = event.didFailover ? DoomCyberTheme.icyBlue : (event.isSuccess ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.errorCrimson)
 
-                        HStack {
+                        HStack(spacing: 10) {
+                            // Status LED
                             Circle()
-                                .fill(event.isSuccess ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.warning)
+                                .fill(statusColor)
                                 .frame(width: 6, height: 6)
+                                .shadow(color: statusColor.opacity(0.8), radius: 3)
 
-                            Text(providerName)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(DoomTheme.textPrimary)
+                            // Provider Target
+                            Text(providerName.uppercased())
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.white)
+                                .frame(width: 120, alignment: .leading)
 
-                            Text("·")
-                                .foregroundStyle(DoomTheme.steel)
-
-                            Text(description)
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(DoomTheme.textSecondary)
+                            // Routing Type Badge
+                            Text(statusText)
+                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(statusColor)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(statusColor.opacity(0.12))
+                                .clipShape(RoundedRectangle(cornerRadius: 3))
 
                             Spacer()
 
-                            Text("\(latency) ms")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundStyle(DoomTheme.textTertiary)
+                            // Latency Indicator
+                            HStack(spacing: 4) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(DoomCyberTheme.icyBlue)
+
+                                Text("\(latencyMs) ms")
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                            }
                         }
-                        .padding(.vertical, 4)
-                        .padding(.horizontal, 8)
-                        .background(DoomTheme.surface.opacity(0.4))
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(DoomCyberTheme.darkGraphite.opacity(0.5))
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5)
+                                .stroke(DoomCyberTheme.electricCyan.opacity(0.12), lineWidth: 1)
+                        )
                     }
                 }
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+    }
+}
+
+/// A futuristic command button with subtle hover illumination and cyan line icon.
+private struct QuickCommandButton: View {
+    let title: String
+    let icon: String
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isHovered ? DoomCyberTheme.electricCyan : DoomCyberTheme.icyBlue)
+                    .shadow(color: isHovered ? DoomCyberTheme.electricCyan.opacity(0.8) : Color.clear, radius: 4)
+
+                Text(title)
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(isHovered ? Color.white : DoomCyberTheme.restrainedSilver)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .padding(.horizontal, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(isHovered ? DoomCyberTheme.elevatedGraphite : DoomCyberTheme.darkGraphite.opacity(0.8))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(
+                        isHovered ? DoomCyberTheme.electricCyan.opacity(0.7) : DoomCyberTheme.electricCyan.opacity(0.2),
+                        lineWidth: isHovered ? 1.5 : 1
+                    )
+            )
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: isHovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .accessibilityLabel("Go to \(title)")
     }
 }

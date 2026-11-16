@@ -3,10 +3,12 @@ import DoomCore
 
 public enum DoomBrand {
     public static let name: String = "DOOM"
+    public static let subtitle: String = "CYBER INTELLIGENCE SYSTEM"
+    public static let systemVersion: String = "DOOM v1.0"
     public static let tagline: String = "CYBERNETIC INTELLIGENCE OS"
     public static let subheadline: String = "Autonomous Multi-Provider Neural Command System"
     public static let shortDescription: String = "DOOM is a native macOS cybernetic assistant and autonomous AI workspace."
-    public static let copyright: String = "Independent Native macOS Engineering · Phase 5 UI/UX"
+    public static let copyright: String = "Independent Native macOS Engineering · DOOM v1.0"
     public static let logoImageName: String = "DoomLogo"
 }
 
@@ -14,24 +16,27 @@ public struct DoomLogoView: View {
     public let size: CGFloat
     public let showGlow: Bool
     public let cornerRadius: CGFloat
+    public let glowColor: Color
 
     @Environment(\.colorScheme) private var colorScheme
 
     public init(
         size: CGFloat = 40,
         showGlow: Bool = true,
-        cornerRadius: CGFloat? = nil
+        cornerRadius: CGFloat? = nil,
+        glowColor: Color = Color(red: 0.0, green: 0.94, blue: 1.0)
     ) {
         self.size = size
         self.showGlow = showGlow
         self.cornerRadius = cornerRadius ?? (size * 0.22)
+        self.glowColor = glowColor
     }
 
     public var body: some View {
         ZStack {
             if showGlow {
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(Color(red: 0.06, green: 0.72, blue: 0.51).opacity(0.18))
+                    .fill(glowColor.opacity(0.35))
                     .frame(width: size + 6, height: size + 6)
                     .blur(radius: 6)
             }
@@ -48,8 +53,8 @@ public struct DoomLogoView: View {
                             .stroke(
                                 LinearGradient(
                                     colors: [
-                                        Color.white.opacity(0.25),
-                                        Color(red: 0.06, green: 0.72, blue: 0.51).opacity(0.40),
+                                        Color.white.opacity(0.35),
+                                        glowColor.opacity(0.55),
                                         Color.black.opacity(0.30)
                                     ],
                                     startPoint: .topLeading,
