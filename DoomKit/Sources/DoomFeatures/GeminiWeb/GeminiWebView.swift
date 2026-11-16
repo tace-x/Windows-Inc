@@ -134,7 +134,7 @@ public struct GeminiWebView: View {
             Button(action: {
                 onOpacityChanged?(1.0)
             }) {
-                Image(systemName: opacity < 1.0 ? "circle.lefthalf.filled" : "circle.fill")
+                Image(systemName: opacity <= 0.001 ? "circle.dashed" : (opacity < 1.0 ? "circle.lefthalf.filled" : "circle.fill"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(currentTheme == .dark ? DoomTheme.navIconSecondary : DoomTheme.navIconPrimary)
                     .frame(width: 22, height: 22)
@@ -150,7 +150,7 @@ public struct GeminiWebView: View {
                     get: { opacity },
                     set: { onOpacityChanged?($0) }
                 ),
-                in: 0.40...1.00
+                in: 0.00...1.00
             )
             .controlSize(.small)
             .tint(DoomTheme.accent)

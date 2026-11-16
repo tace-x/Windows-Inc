@@ -222,10 +222,10 @@ private struct AppPreferences: PreferencesStoring {
                 return 1.0
             }
             let val = UserDefaults.standard.double(forKey: panelOpacityKey)
-            return min(max(val, 0.40), 1.00)
+            return min(max(val, 0.00), 1.00)
         }
         nonmutating set {
-            let clamped = min(max(newValue, 0.40), 1.00)
+            let clamped = min(max(newValue, 0.00), 1.00)
             UserDefaults.standard.set(clamped, forKey: panelOpacityKey)
         }
     }
@@ -874,6 +874,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         lastPanelToggleInstant = now
         panelController.toggle()
+    }
+
+    func resetPanelOpacity() {
+        panelController.resetOpacity()
     }
 
     func handleAskSelection(origin: ActivationOrigin = .menu) {

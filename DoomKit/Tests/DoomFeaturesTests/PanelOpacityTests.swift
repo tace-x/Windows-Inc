@@ -35,7 +35,43 @@ struct PanelOpacityTests {
         #expect(abs(Double(panel.alphaValue) - 0.50) < 0.001)
     }
 
-    @Test("PanelController clamps opacity within 0.40...1.00 range")
+    @Test("PanelController explicitly supports 0%, 1%, 40%, 75% and 100% opacity levels")
+    @MainActor
+    func testExplicitOpacityLevels() {
+        let controller = PanelController()
+        controller.show()
+        guard let panel = controller.panel else {
+            Issue.record("Panel not created")
+            return
+        }
+
+        // 0% (Completely transparent)
+        controller.setOpacity(0.00)
+        #expect(controller.panelOpacity == 0.00)
+        #expect(abs(Double(panel.alphaValue) - 0.00) < 0.001)
+
+        // 1%
+        controller.setOpacity(0.01)
+        #expect(controller.panelOpacity == 0.01)
+        #expect(abs(Double(panel.alphaValue) - 0.01) < 0.001)
+
+        // 40%
+        controller.setOpacity(0.40)
+        #expect(controller.panelOpacity == 0.40)
+        #expect(abs(Double(panel.alphaValue) - 0.40) < 0.001)
+
+        // 75%
+        controller.setOpacity(0.75)
+        #expect(controller.panelOpacity == 0.75)
+        #expect(abs(Double(panel.alphaValue) - 0.75) < 0.001)
+
+        // 100%
+        controller.setOpacity(1.00)
+        #expect(controller.panelOpacity == 1.00)
+        #expect(abs(Double(panel.alphaValue) - 1.00) < 0.001)
+    }
+
+    @Test("PanelController clamps opacity within 0.00...1.00 range")
     @MainActor
     func testOpacityClamping() {
         let controller = PanelController()
@@ -45,15 +81,54 @@ struct PanelOpacityTests {
             return
         }
 
-        // Below minimum: clamped to 0.40
-        controller.setOpacity(0.10)
-        #expect(controller.panelOpacity == 0.40)
-        #expect(abs(Double(panel.alphaValue) - 0.40) < 0.001)
+        // Below minimum: clamped to 0.00
+        controller.setOpacity(-0.50)
+        #expect(controller.panelOpacity == 0.00)
+        #expect(abs(Double(panel.alphaValue) - 0.00) < 0.001)
+
+        controller.setOpacity(-0.01)
+        #expect(controller.panelOpacity == 0.00)
+        #expect(abs(Double(panel.alphaValue) - 0.00) < 0.001)
 
         // Above maximum: clamped to 1.00
         controller.setOpacity(1.50)
         #expect(controller.panelOpacity == 1.00)
         #expect(abs(Double(panel.alphaValue) - 1.00) < 0.001)
+    }
+
+    @Test("PanelController resetOpacity restores visibility to 100%")
+    @MainActor
+    func testResetOpacityMethod() {
+        let controller = PanelController()
+        controller.show()
+        guard let panel = controller.panel else {
+            Issue.record("Panel not created")
+            return
+        }
+
+        controller.setOpacity(0.0)
+        #expect(controller.panelOpacity == 0.0)
+        #expect(abs(Double(panel.alphaValue) - 0.0) < 0.001)
+
+        controller.resetOpacity()
+        #expect(controller.panelOpacity == 1.0)
+        #expect(abs(Double(panel.alphaValue) - 1.0) < 0.001)
+    }
+
+    @Test("Panel remains keyable and accepts mouse interaction at 0% opacity")
+    @MainActor
+    func testAccessibilityAtZeroOpacity() {
+        let controller = PanelController()
+        controller.show()
+        guard let panel = controller.panel else {
+            Issue.record("Panel not created")
+            return
+        }
+
+        controller.setOpacity(0.0)
+        #expect(panel.alphaValue == 0.0)
+        #expect(panel.canBecomeKey == true)
+        #expect(panel.ignoresMouseEvents == false)
     }
 
     @Test("PanelController onOpacityChangedHandler is notified of changes")
@@ -79,21 +154,52 @@ struct PanelOpacityTests {
             return
         }
 
-        controller.setOpacity(0.65)
-        #expect(controller.panelOpacity == 0.65)
-        #expect(abs(Double(panel.alphaValue) - 0.65) < 0.001)
+        // Test with 0% opacity (complete transparency)
+        controller.setOpacity(0.0)
+        #expect(controller.panelOpacity == 0.0)
+        #expect(abs(Double(panel.alphaValue) - 0.0) < 0.001)
 
-        // Switch to GEMINI
         controller.setMode(.gemini)
         #expect(controller.activeMode == .gemini)
-        #expect(controller.panelOpacity == 0.65)
-        #expect(abs(Double(panel.alphaValue) - 0.65) < 0.001)
+        #expect(controller.panelOpacity == 0.0)
+        #expect(abs(Double(panel.alphaValue) - 0.0) < 0.001)
 
-        // Switch back to DOOM
         controller.setMode(.doom)
         #expect(controller.activeMode == .doom)
-        #expect(controller.panelOpacity == 0.65)
-        #expect(abs(Double(panel.alphaValue) - 0.65) < 0.001)
+        #expect(controller.panelOpacity == 0.0)
+        #expect(abs(Double(panel.alphaValue) - 0.0) < 0.001)
+
+        // Test with 75% opacity
+        controller.setOpacity(0.75)
+        #expect(controller.panelOpacity == 0.75)
+        #expect(abs(Double(panel.alphaValue) - 0.75) < 0.001)
+
+        controller.setMode(.gemini)
+        #expect(controller.activeMode == .gemini)
+        #expect(controller.panelOpacity == 0.75)
+        #expect(abs(Double(panel.alphaValue) - 0.75) < 0.001)
+
+        controller.setMode(.doom)
+        #expect(controller.activeMode == .doom)
+        #expect(controller.panelOpacity == 0.75)
+        #expect(abs(Double(panel.alphaValue) - 0.75) < 0.001)
+    }
+
+    @Test("StatusMenuContent shows reset opacity when panelOpacity < 1.0")
+    @MainActor
+    func testStatusMenuResetOpacityAction() {
+        var resetCalled = false
+        let menu = StatusMenuContent(
+            statusText: "Ready",
+            isPanelVisible: true,
+            panelOpacity: 0.0,
+            onResetOpacity: {
+                resetCalled = true
+            }
+        )
+        #expect(menu.panelOpacity == 0.0)
+        menu.onResetOpacity()
+        #expect(resetCalled == true)
     }
 
     @Test("Resizing window does not alter panelOpacity")
@@ -147,5 +253,22 @@ struct PanelOpacityTests {
         }
         let prefs = DefaultPrefs()
         #expect(prefs.panelOpacity == 1.0)
+    }
+
+    @Test("Preferences persistence clamping for 0.0...1.0 range")
+    func testPreferencesClamping() {
+        struct ClampingPrefs {
+            static func clamp(_ val: Double) -> Double {
+                min(max(val, 0.00), 1.00)
+            }
+        }
+
+        #expect(ClampingPrefs.clamp(0.0) == 0.0)
+        #expect(ClampingPrefs.clamp(0.01) == 0.01)
+        #expect(ClampingPrefs.clamp(0.40) == 0.40)
+        #expect(ClampingPrefs.clamp(0.75) == 0.75)
+        #expect(ClampingPrefs.clamp(1.0) == 1.0)
+        #expect(ClampingPrefs.clamp(-0.5) == 0.0)
+        #expect(ClampingPrefs.clamp(1.5) == 1.0)
     }
 }

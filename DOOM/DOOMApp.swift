@@ -20,8 +20,10 @@ struct DOOMApp: App {
                 isPanelVisible: appDelegate.isPanelVisible,
                 isPrivacyModeEnabled: appDelegate.panelController.isPrivacyModeEnabled,
                 canAskSelection: false,
+                panelOpacity: appDelegate.panelController.panelOpacity,
                 onAskSelection: { appDelegate.handleAskSelection() },
                 onTogglePanel: { appDelegate.togglePanel() },
+                onResetOpacity: { appDelegate.resetPanelOpacity() },
                 onOpenMainWindow: {
                     openWindow(id: "main")
                     appDelegate.openMainWindow()

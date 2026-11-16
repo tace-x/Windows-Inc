@@ -155,12 +155,16 @@ public final class PanelController: NSObject, NSWindowDelegate {
     }
 
     public func setOpacity(_ opacity: Double) {
-        let clamped = min(max(opacity, 0.40), 1.00)
+        let clamped = min(max(opacity, 0.00), 1.00)
         guard abs(self.panelOpacity - clamped) > 0.0001 else { return }
         self.panelOpacity = clamped
         applyOpacity()
         updateHostingView()
         onOpacityChangedHandler?(clamped)
+    }
+
+    public func resetOpacity() {
+        setOpacity(1.0)
     }
 
     private func applyOpacity() {
