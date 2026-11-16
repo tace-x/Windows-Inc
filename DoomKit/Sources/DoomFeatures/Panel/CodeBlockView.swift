@@ -1,9 +1,11 @@
 import SwiftUI
+import DoomCore
 
 public struct CodeBlockView: View {
     public let language: String?
     public let code: String
     public let isClosed: Bool
+    public let currentTheme: AppTheme
     public let onCopy: (String) -> Void
 
     @State private var isCopied: Bool = false
@@ -12,11 +14,13 @@ public struct CodeBlockView: View {
         language: String?,
         code: String,
         isClosed: Bool = true,
+        currentTheme: AppTheme = .dark,
         onCopy: @escaping (String) -> Void
     ) {
         self.language = language
         self.code = code
         self.isClosed = isClosed
+        self.currentTheme = currentTheme
         self.onCopy = onCopy
     }
 
@@ -37,7 +41,7 @@ public struct CodeBlockView: View {
             HStack {
                 Text(displayLanguage)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
 
                 Spacer()
 
@@ -48,22 +52,26 @@ public struct CodeBlockView: View {
                         Text(isCopied ? "Copied!" : "Copy")
                             .font(.system(size: 11, weight: .medium, design: .monospaced))
                     }
-                    .foregroundStyle(isCopied ? DoomTheme.accentText : DoomTheme.textSecondary)
+                    .foregroundStyle(isCopied ? DoomCarbonEmeraldTheme.emerald(for: currentTheme) : DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(DoomTheme.control.opacity(0.8))
+                    .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
                     .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isCopied ? "Code copied" : "Copy code block")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(DoomTheme.surface.opacity(0.7))
+            .background(DoomCarbonEmeraldTheme.card(for: currentTheme))
 
             // Hairline separator
             Rectangle()
-                .fill(DoomTheme.steel.opacity(0.3))
+                .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                 .frame(height: 1)
 
             // Code viewport with horizontal scrolling
@@ -71,18 +79,18 @@ public struct CodeBlockView: View {
                 Text(highlightedCode)
                     .font(.system(size: 12, weight: .regular, design: .monospaced))
                     .lineSpacing(3)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(DoomTheme.bgDeep)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+        .background(DoomCarbonEmeraldTheme.secondaryBg(for: currentTheme))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                .stroke(DoomTheme.steel.opacity(0.4), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
         )
     }
 

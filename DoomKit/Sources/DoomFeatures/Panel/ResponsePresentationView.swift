@@ -1,11 +1,14 @@
 import SwiftUI
+import DoomCore
 
 public struct ResponsePresentationView: View {
     public let text: String
+    public let currentTheme: AppTheme
     public let onCopyCode: ((String) -> Void)?
 
-    public init(text: String, onCopyCode: ((String) -> Void)? = nil) {
+    public init(text: String, currentTheme: AppTheme = .dark, onCopyCode: ((String) -> Void)? = nil) {
         self.text = text
+        self.currentTheme = currentTheme
         self.onCopyCode = onCopyCode
     }
 
@@ -28,7 +31,7 @@ public struct ResponsePresentationView: View {
                 if run.link != nil {
                     let range = run.range
                     attributed[range].link = nil
-                    attributed[range].underlineStyle = Text.LineStyle(pattern: .solid, color: DoomTheme.accentText)
+                    attributed[range].underlineStyle = Text.LineStyle(pattern: .solid, color: DoomCarbonEmeraldTheme.primaryEmerald)
                 }
             }
             return attributed
@@ -50,11 +53,11 @@ public struct ResponsePresentationView: View {
                 result.append(AttributedString("\n\n"))
             }
             switch block {
-            case .codeBlock(_, _, let code, _):
+            case let .codeBlock(_, _, code, _):
                 var codeAttr = AttributedString(code)
                 codeAttr.font = .system(size: 12, weight: .regular, design: .monospaced)
                 result.append(codeAttr)
-            case .heading(_, let text):
+            case let .heading(_, text):
                 var headingAttr = formatProse(text)
                 headingAttr.inlinePresentationIntent = .stronglyEmphasized
                 result.append(headingAttr)
@@ -82,14 +85,15 @@ public struct ResponsePresentationView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(blocks) { block in
                 switch block {
-                case .codeBlock(_, let language, let code, let isClosed):
+                case let .codeBlock(_, language, code, isClosed):
                     CodeBlockView(
                         language: language,
                         code: code,
                         isClosed: isClosed,
+                        currentTheme: currentTheme,
                         onCopy: { copiedCode in
                             onCopyCode?(copiedCode)
                         }
@@ -98,9 +102,9 @@ public struct ResponsePresentationView: View {
                     headingView(level: level, text: text)
                 case .paragraph(let text):
                     Text(Self.formatProse(text))
-                        .font(.system(.body))
-                        .lineSpacing(2)
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .font(.system(size: 13, weight: .regular))
+                        .lineSpacing(3)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                         .textSelection(.enabled)
                 case .unorderedList(let items):
                     unorderedListView(items: items)
@@ -110,7 +114,7 @@ public struct ResponsePresentationView: View {
                     blockQuoteView(text: text)
                 case .thematicBreak:
                     Rectangle()
-                        .fill(DoomTheme.steel.opacity(0.4))
+                        .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                         .frame(height: 1)
                         .padding(.vertical, 4)
                 }
@@ -121,31 +125,36 @@ public struct ResponsePresentationView: View {
 
     @ViewBuilder
     private func headingView(level: Int, text: String) -> some View {
-        let font: Font = switch level {
-        case 1: .title2.weight(.bold)
-        case 2: .title3.weight(.bold)
-        case 3: .headline.weight(.semibold)
-        default: .subheadline.weight(.semibold)
+        let (font, color): (Font, Color) = switch level {
+        case 1:
+            (.system(size: 16, weight: .bold), DoomCarbonEmeraldTheme.text(for: currentTheme))
+        case 2:
+            (.system(size: 14.5, weight: .semibold), DoomCarbonEmeraldTheme.text(for: currentTheme))
+        case 3:
+            (.system(size: 13, weight: .semibold), DoomCarbonEmeraldTheme.text(for: currentTheme))
+        default:
+            (.system(size: 12.5, weight: .semibold), DoomCarbonEmeraldTheme.textSec(for: currentTheme))
         }
 
         Text(Self.formatProse(text))
             .font(font)
-            .foregroundStyle(DoomTheme.textPrimary)
+            .foregroundStyle(color)
             .textSelection(.enabled)
             .padding(.top, level <= 2 ? 4 : 2)
     }
 
     @ViewBuilder
     private func unorderedListView(items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .top, spacing: 8) {
                     Text("•")
-                        .font(.system(.body, weight: .bold))
-                        .foregroundStyle(DoomTheme.accentText)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
                     Text(Self.formatProse(item))
-                        .font(.system(.body))
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .font(.system(size: 13, weight: .regular))
+                        .lineSpacing(2)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                         .textSelection(.enabled)
                 }
             }
@@ -155,15 +164,16 @@ public struct ResponsePresentationView: View {
 
     @ViewBuilder
     private func orderedListView(items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
                 HStack(alignment: .top, spacing: 8) {
                     Text("\(idx + 1).")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(DoomTheme.textSecondary)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                     Text(Self.formatProse(item))
-                        .font(.system(.body))
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .font(.system(size: 13, weight: .regular))
+                        .lineSpacing(2)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                         .textSelection(.enabled)
                 }
             }
@@ -175,12 +185,12 @@ public struct ResponsePresentationView: View {
     private func blockQuoteView(text: String) -> some View {
         HStack(spacing: 12) {
             Rectangle()
-                .fill(DoomTheme.steel)
+                .fill(DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.8))
                 .frame(width: 3)
 
             Text(Self.formatProse(text))
-                .font(.system(.body).italic())
-                .foregroundStyle(DoomTheme.textSecondary)
+                .font(.system(size: 13, weight: .regular).italic())
+                .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                 .textSelection(.enabled)
         }
         .padding(.vertical, 2)

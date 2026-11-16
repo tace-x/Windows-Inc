@@ -114,19 +114,19 @@ public struct PanelView: View {
 
     public var body: some View {
         ZStack {
-            // Background surface gradient
-            DoomTheme.panelBackground
+            // Background surface
+            DoomCarbonEmeraldTheme.bg(for: currentTheme)
                 .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
-                // Header (32 pt height) with designated window drag handle
+                // Header (34 pt height) with designated window drag handle
                 headerView
-                    .frame(height: 32)
+                    .frame(height: 34)
                     .padding(.horizontal, DoomTheme.Spacing.m)
 
                 // Hairline divider
                 Rectangle()
-                    .fill(DoomTheme.separator)
+                    .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                     .frame(height: 1)
 
                 if let statusNotice = statusNotice {
@@ -158,21 +158,21 @@ public struct PanelView: View {
                 #endif
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
         )
         // Brushed metal inner top highlight
         .overlay(
             VStack {
                 Rectangle()
-                    .fill(Color.white.opacity(0.06))
+                    .fill(Color.white.opacity(0.05))
                     .frame(height: 1)
                     .padding(.horizontal, 1)
                 Spacer()
             }
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(currentTheme == .dark ? .dark : .light)
@@ -188,27 +188,36 @@ public struct PanelView: View {
             if let privacyStatusLine = privacyStatusLine {
                 HStack(spacing: DoomTheme.Spacing.xs) {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(DoomTheme.warning)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.warning)
                         .font(.caption)
                     Text(privacyStatusLine)
                         .font(.caption2)
-                        .foregroundStyle(DoomTheme.textSecondary)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                         .lineLimit(2)
                     Spacer()
                     if let onChooseFallback = onChooseFallback {
                         Button("Hide Locally") {
                             onChooseFallback()
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4)
+                                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                        )
                     }
                 }
                 .padding(.horizontal, DoomTheme.Spacing.m)
                 .padding(.vertical, 4)
-                .background(DoomTheme.surface.opacity(0.8))
+                .background(DoomCarbonEmeraldTheme.card(for: currentTheme))
 
                 Rectangle()
-                    .fill(DoomTheme.separator)
+                    .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                     .frame(height: 1)
             }
 
@@ -219,7 +228,7 @@ public struct PanelView: View {
             // Footer (if actions exist)
             if hasFooter {
                 Rectangle()
-                    .fill(DoomTheme.separator)
+                    .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                     .frame(height: 1)
 
                 footerView
@@ -238,7 +247,7 @@ public struct PanelView: View {
 
                 Text(notice.message)
                     .font(.caption)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                     .lineLimit(2)
 
                 Spacer()
@@ -247,24 +256,33 @@ public struct PanelView: View {
                     Button(actionTitle) {
                         onNoticeAction()
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                    )
                 }
 
                 Button(action: onDismissNotice) {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(DoomTheme.textSecondary)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                 }
                 .buttonStyle(.plain)
                 .help("Dismiss")
             }
             .padding(.horizontal, DoomTheme.Spacing.m)
             .padding(.vertical, 6)
-            .background(DoomTheme.surface.opacity(0.95))
+            .background(DoomCarbonEmeraldTheme.card(for: currentTheme))
 
             Rectangle()
-                .fill(DoomTheme.separator)
+                .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                 .frame(height: 1)
         }
     }
@@ -272,11 +290,11 @@ public struct PanelView: View {
     private func noticeStyleColor(_ style: PanelStatusNotice.Style) -> Color {
         switch style {
         case .error:
-            return DoomTheme.error
+            return DoomCarbonEmeraldTheme.error
         case .warning:
-            return DoomTheme.warning
+            return DoomCarbonEmeraldTheme.warning
         case .info:
-            return DoomTheme.accentText
+            return DoomCarbonEmeraldTheme.emerald(for: currentTheme)
         }
     }
 
@@ -286,11 +304,18 @@ public struct PanelView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             HStack(spacing: DoomTheme.Spacing.s) {
-                Text("DOOM")
-                    .font(.system(size: 12, weight: .heavy, design: .default))
-                    .tracking(3.0)
-                    .foregroundStyle(DoomTheme.metal)
-                    .allowsHitTesting(false)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                        .frame(width: 7, height: 7)
+                        .shadow(color: DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.4), radius: 2)
+
+                    Text("DOOM")
+                        .font(.system(size: 12, weight: .bold))
+                        .tracking(2.5)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
+                }
+                .allowsHitTesting(false)
 
                 // Segmented mode switcher: DOOM | GEMINI
                 HStack(spacing: 2) {
@@ -298,19 +323,27 @@ public struct PanelView: View {
                         Button(action: { onModeChanged?(mode) }) {
                             Text(mode.displayName)
                                 .font(.system(size: 10, weight: activeMode == mode ? .bold : .medium))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(activeMode == mode ? DoomTheme.accent.opacity(0.25) : Color.clear)
-                                .foregroundStyle(activeMode == mode ? DoomTheme.accentText : DoomTheme.textSecondary)
-                                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3.5)
+                                .background(activeMode == mode ? DoomCarbonEmeraldTheme.elevated(for: currentTheme) : Color.clear)
+                                .foregroundStyle(activeMode == mode ? DoomCarbonEmeraldTheme.text(for: currentTheme) : DoomCarbonEmeraldTheme.textSec(for: currentTheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 5))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .stroke(activeMode == mode ? DoomCarbonEmeraldTheme.stroke(for: currentTheme) : Color.clear, lineWidth: 0.5)
+                                )
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Switch to \(mode.displayName) mode")
                     }
                 }
                 .padding(2)
-                .background(DoomTheme.control.opacity(0.8))
-                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                .background(DoomCarbonEmeraldTheme.secondaryBg(for: currentTheme))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                )
 
                 Spacer()
 
@@ -321,8 +354,14 @@ public struct PanelView: View {
                 }) {
                     Image(systemName: currentTheme == .dark ? "sun.max" : "moon.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(DoomTheme.textSecondary)
-                        .frame(width: 22, height: 22)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
+                        .frame(width: 24, height: 24)
+                        .background(DoomCarbonEmeraldTheme.card(for: currentTheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 0.8)
+                        )
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -330,9 +369,15 @@ public struct PanelView: View {
 
                 Button(action: handleCloseButton) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(DoomTheme.textSecondary)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                         .frame(width: 24, height: 24)
+                        .background(DoomCarbonEmeraldTheme.card(for: currentTheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 0.8)
+                        )
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -378,6 +423,7 @@ public struct PanelView: View {
             ScrollView {
                 ResponsePresentationView(
                     text: text,
+                    currentTheme: currentTheme,
                     onCopyCode: { code in
                         handleCopyCode(code)
                     }
@@ -392,84 +438,84 @@ public struct PanelView: View {
     }
 
     private var emptyContentView: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Select text in any app, then press")
-                .font(.system(.body))
-                .foregroundStyle(DoomTheme.textPrimary)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
 
-            HStack(spacing: DoomTheme.Spacing.xs) {
+            HStack(spacing: 6) {
                 keycapView("fn")
                 keycapView("⌃")
                 keycapView("⌥")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, DoomTheme.Spacing.s)
+        .padding(.vertical, 8)
     }
 
     private func keycapView(_ label: String) -> some View {
         Text(label)
             .font(.system(size: 13, weight: .semibold, design: .monospaced))
-            .foregroundStyle(DoomTheme.textPrimary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(DoomTheme.control)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+            .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4.5)
+            .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                    .stroke(DoomTheme.steel.opacity(0.5), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
             )
     }
 
     private var acquiringContentView: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(MessageCatalog.Notices.readingSelection)
-                .font(.headline)
-                .foregroundStyle(DoomTheme.textPrimary)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
 
             progressBar
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, DoomTheme.Spacing.s)
+        .padding(.vertical, 8)
     }
 
     private func requestingContentView(appName: String, characterCount: Int, isTakingLonger: Bool) -> some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(MessageCatalog.Notices.askingGemini)
-                .font(.headline)
-                .foregroundStyle(DoomTheme.textPrimary)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
 
             Text(MessageCatalog.Notices.fromAppAndCount(app: appName, count: characterCount))
-                .font(.subheadline)
-                .foregroundStyle(DoomTheme.textSecondary)
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
 
             progressBar
 
             if isTakingLonger {
                 Text(MessageCatalog.Notices.takingLonger)
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                     .transition(reduceMotion ? .identity : .opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, DoomTheme.Spacing.s)
+        .padding(.vertical, 8)
     }
 
     private var progressBar: some View {
         ZStack(alignment: .leading) {
             Rectangle()
-                .fill(DoomTheme.control)
+                .fill(DoomCarbonEmeraldTheme.card(for: currentTheme))
                 .frame(height: 2)
 
             if reduceMotion {
                 Rectangle()
-                    .fill(DoomTheme.accent)
+                    .fill(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
                     .frame(width: 80, height: 2)
             } else {
                 ProgressView()
                     .progressViewStyle(.linear)
-                    .tint(DoomTheme.accent)
+                    .tint(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
                     .scaleEffect(x: 1, y: 0.5, anchor: .center)
             }
         }
@@ -477,26 +523,26 @@ public struct PanelView: View {
     }
 
     private func failedContentView(presentation: MessagePresentation, cooldownSeconds: Int?) -> some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-            HStack(spacing: DoomTheme.Spacing.xs) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
                 Image(systemName: presentation.isWarning ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
-                    .foregroundStyle(presentation.isWarning ? DoomTheme.warning : DoomTheme.error)
-                    .font(.headline)
+                    .foregroundStyle(presentation.isWarning ? DoomCarbonEmeraldTheme.warning : DoomCarbonEmeraldTheme.error)
+                    .font(.system(size: 14, weight: .semibold))
 
                 Text(presentation.title)
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
             }
 
             Text(presentation.message)
-                .font(.body)
-                .foregroundStyle(DoomTheme.textSecondary)
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                 .lineSpacing(2)
 
             if let cooldown = cooldownSeconds, cooldown > 0 {
                 Text("Retry in \(cooldown) s")
-                    .font(.system(.footnote, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textTertiary)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textMuted(for: currentTheme))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -514,11 +560,15 @@ public struct PanelView: View {
                 Button(action: onCancel) {
                     Text("Cancel")
                         .font(.system(.subheadline, weight: .medium))
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
-                        .background(DoomTheme.control)
-                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                        .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cancel")
@@ -530,11 +580,11 @@ public struct PanelView: View {
                     if isTruncated {
                         Text(MessageCatalog.Notices.incompleteResponse)
                             .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.textMuted(for: currentTheme))
                     } else if restoreSkipped {
                         Text(MessageCatalog.Notices.restoreSkipped)
                             .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.textMuted(for: currentTheme))
                     }
 
                     if let providerID = providerID {
@@ -545,27 +595,37 @@ public struct PanelView: View {
                         )
                         Text(header)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
 
                         if let meta = attributionMetadataText(tokenUsage: tokenUsage, durationSeconds: durationSeconds) {
                             Text(meta)
                                 .font(.system(size: 10, weight: .regular))
-                                .foregroundStyle(DoomTheme.textTertiary)
+                                .foregroundStyle(DoomCarbonEmeraldTheme.textMuted(for: currentTheme))
                         }
                     }
                 }
 
                 Spacer()
 
-                HStack(spacing: DoomTheme.Spacing.xs) {
+                HStack(spacing: 8) {
                     Button(action: handleCopyAction) {
-                        Text(isCopied ? MessageCatalog.Notices.copied : "Copy")
-                            .font(.system(.subheadline, weight: .medium))
-                            .foregroundStyle(DoomTheme.textPrimary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .background(DoomTheme.control)
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                        HStack(spacing: 4) {
+                            if isCopied {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                            }
+                            Text(isCopied ? MessageCatalog.Notices.copied : "Copy")
+                                .font(.system(.subheadline, weight: .medium))
+                        }
+                        .foregroundStyle(isCopied ? DoomCarbonEmeraldTheme.emerald(for: currentTheme) : DoomCarbonEmeraldTheme.text(for: currentTheme))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                        )
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Copy response")
@@ -573,11 +633,12 @@ public struct PanelView: View {
                     Button(action: onClose) {
                         Text("Close")
                             .font(.system(.subheadline, weight: .semibold))
-                            .foregroundStyle(DoomTheme.primaryButtonText)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 6)
-                            .background(DoomTheme.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                            .background(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .shadow(color: DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.3), radius: 4, y: 1)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close")
@@ -587,7 +648,7 @@ public struct PanelView: View {
         case .failed(let presentation, let cooldownSeconds):
             HStack {
                 Spacer()
-                HStack(spacing: DoomTheme.Spacing.xs) {
+                HStack(spacing: 8) {
                     ForEach(presentation.actions, id: \.self) { action in
                         actionButton(for: action, cooldownSeconds: cooldownSeconds)
                     }
@@ -614,11 +675,12 @@ public struct PanelView: View {
             Button(action: onClose) {
                 Text(action.title)
                     .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(DoomTheme.primaryButtonText)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(DoomTheme.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    .background(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .shadow(color: DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.3), radius: 4, y: 1)
             }
             .buttonStyle(.plain)
 
@@ -627,11 +689,19 @@ public struct PanelView: View {
             Button(action: onRetry) {
                 Text(isCoolingDown ? "Retry in \(cooldownSeconds ?? 0) s" : "Retry")
                     .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(isCoolingDown ? DoomTheme.textTertiary : DoomTheme.primaryButtonText)
+                    .foregroundStyle(isCoolingDown ? DoomCarbonEmeraldTheme.textMuted(for: currentTheme) : DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(isCoolingDown ? DoomTheme.control : DoomTheme.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    .background(isCoolingDown ? DoomCarbonEmeraldTheme.elevated(for: currentTheme) : DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        Group {
+                            if isCoolingDown {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                            }
+                        }
+                    )
             }
             .buttonStyle(.plain)
             .disabled(isCoolingDown)
@@ -640,11 +710,15 @@ public struct PanelView: View {
             Button(action: onOpenSettings) {
                 Text(action.title)
                     .font(.system(.subheadline, weight: .medium))
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(DoomTheme.control)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                    )
             }
             .buttonStyle(.plain)
 
@@ -652,11 +726,12 @@ public struct PanelView: View {
             Button(action: onReviewPrivacy) {
                 Text(action.title)
                     .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(DoomTheme.primaryButtonText)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(DoomTheme.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    .background(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .shadow(color: DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.3), radius: 4, y: 1)
             }
             .buttonStyle(.plain)
 
@@ -664,11 +739,12 @@ public struct PanelView: View {
             Button(action: onOpenSettings) {
                 Text(action.title)
                     .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(DoomTheme.primaryButtonText)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(DoomTheme.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    .background(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .shadow(color: DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.3), radius: 4, y: 1)
             }
             .buttonStyle(.plain)
         }

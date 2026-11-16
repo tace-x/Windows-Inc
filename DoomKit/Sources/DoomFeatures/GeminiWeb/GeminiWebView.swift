@@ -39,7 +39,7 @@ public struct GeminiWebView: View {
             if controller.isLoading {
                 ProgressView()
                     .progressViewStyle(.linear)
-                    .tint(DoomTheme.accent)
+                    .tint(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
                     .frame(height: 2)
             }
 
@@ -60,28 +60,28 @@ public struct GeminiWebView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DoomTheme.primaryBackground)
+        .background(DoomCarbonEmeraldTheme.bg(for: currentTheme))
     }
 
     private func handoffBanner(text: String) -> some View {
         HStack(spacing: DoomTheme.Spacing.s) {
             Image(systemName: "sparkles")
-                .foregroundStyle(DoomTheme.accentText)
+                .foregroundStyle(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
                 .font(.system(size: 13, weight: .bold))
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text("Selection Ready for Gemini")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                     Text("(\(text.count) chars)")
                         .font(.system(size: 10))
-                        .foregroundStyle(DoomTheme.textSecondary)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                 }
 
                 Text(text.prefix(80).replacingOccurrences(of: "\n", with: " ") + (text.count > 80 ? "…" : ""))
                     .font(.system(size: 10))
-                    .foregroundStyle(DoomTheme.textTertiary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textMuted(for: currentTheme))
                     .lineLimit(1)
             }
 
@@ -97,11 +97,11 @@ public struct GeminiWebView: View {
                     Text("Copy")
                         .font(.system(size: 11, weight: .semibold))
                 }
-                .foregroundStyle(DoomTheme.primaryButtonText)
-                .padding(.horizontal, 8)
+                .foregroundStyle(DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
+                .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(DoomTheme.accent)
-                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                .background(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Copy transferred selection to clipboard")
@@ -111,7 +111,7 @@ public struct GeminiWebView: View {
             }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                     .frame(width: 18, height: 18)
             }
             .buttonStyle(.plain)
@@ -119,10 +119,10 @@ public struct GeminiWebView: View {
         }
         .padding(.horizontal, DoomTheme.Spacing.m)
         .padding(.vertical, 6)
-        .background(DoomTheme.toolbarBackground)
+        .background(DoomCarbonEmeraldTheme.card(for: currentTheme))
         .overlay(
             Rectangle()
-                .fill(DoomTheme.separator)
+                .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                 .frame(height: 1),
             alignment: .bottom
         )
@@ -136,7 +136,7 @@ public struct GeminiWebView: View {
             }) {
                 Image(systemName: opacity <= 0.001 ? "circle.dashed" : (opacity < 1.0 ? "circle.lefthalf.filled" : "circle.fill"))
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(currentTheme == .dark ? DoomTheme.navIconSecondary : DoomTheme.navIconPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
@@ -153,7 +153,7 @@ public struct GeminiWebView: View {
                 in: 0.00...1.00
             )
             .controlSize(.small)
-            .tint(DoomTheme.accent)
+            .tint(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
             .accessibilityLabel("Window Opacity")
 
             // Percentage Indicator (click to restore full 100% opacity)
@@ -162,7 +162,7 @@ public struct GeminiWebView: View {
             }) {
                 Text("\(Int(round(opacity * 100)))%")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
                     .frame(width: 38, alignment: .trailing)
                     .contentShape(Rectangle())
             }
@@ -172,10 +172,10 @@ public struct GeminiWebView: View {
         }
         .padding(.horizontal, DoomTheme.Spacing.m)
         .padding(.vertical, 5)
-        .background(DoomTheme.toolbarBackground)
+        .background(DoomCarbonEmeraldTheme.bg(for: currentTheme))
         .overlay(
             Rectangle()
-                .fill(DoomTheme.separator)
+                .fill(DoomCarbonEmeraldTheme.stroke(for: currentTheme))
                 .frame(height: 1),
             alignment: .bottom
         )
@@ -185,16 +185,16 @@ public struct GeminiWebView: View {
         VStack(spacing: DoomTheme.Spacing.m) {
             Image(systemName: "network.slash")
                 .font(.system(size: 32))
-                .foregroundStyle(DoomTheme.warning)
+                .foregroundStyle(DoomCarbonEmeraldTheme.warning)
 
             VStack(spacing: 4) {
                 Text("Gemini Web Unavailable")
                     .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
 
                 Text(message)
                     .font(.caption)
-                    .foregroundStyle(DoomTheme.textTertiary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.textMuted(for: currentTheme))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, DoomTheme.Spacing.l)
             }
@@ -203,19 +203,34 @@ public struct GeminiWebView: View {
                 Button("Try Again") {
                     controller.load()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(DoomTheme.accent)
+                .buttonStyle(.plain)
+                .font(.system(.subheadline, weight: .semibold))
+                .foregroundStyle(DoomCarbonEmeraldTheme.buttonOnEmeraldText(for: currentTheme))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
 
                 if let onOpenInSafari = onOpenInSafari {
                     Button("Open in Safari") {
                         onOpenInSafari()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
+                    .font(.system(.subheadline, weight: .medium))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(DoomCarbonEmeraldTheme.elevated(for: currentTheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+                    )
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DoomTheme.primaryBackground.opacity(0.95))
+        .background(DoomCarbonEmeraldTheme.bg(for: currentTheme).opacity(0.95))
     }
 }
 
