@@ -1,7 +1,7 @@
 import SwiftUI
 import DoomCore
 
-/// Five premium holographic metrics cards displaying real operational telemetry:
+/// Five premium holographic metrics cards matching the reference interface:
 /// Configured Providers, Enabled Providers, Successful Requests, Failed Requests, Recent Failovers.
 @MainActor
 public struct CyberMetricsGrid: View {
@@ -19,50 +19,45 @@ public struct CyberMetricsGrid: View {
         let failedCount = max(0, totalCount - successCount)
         let failovers = model.recentRoutingEvents.filter { $0.didFailover }.count
 
-        LazyVGrid(
-            columns: [
-                GridItem(.adaptive(minimum: 140, maximum: 200), spacing: DoomTheme.Spacing.s)
-            ],
-            spacing: DoomTheme.Spacing.s
-        ) {
+        HStack(spacing: 12) {
             HolographicKpiCard(
                 title: "CONFIGURED PROVIDERS",
                 value: "\(configuredCount) / \(ProviderID.allCases.count)",
                 subtitle: "Stored in Keychain",
-                icon: "server.rack",
+                icon: "square.stack.3d.up",
                 accentColor: DoomCyberTheme.electricCyan
             )
 
             HolographicKpiCard(
                 title: "ENABLED PROVIDERS",
-                value: "\(enabledCount) ACTIVE",
-                subtitle: "In Priority Pool",
+                value: "\(enabledCount) Active",
+                subtitle: "Ready in priority pool",
                 icon: "bolt.fill",
-                accentColor: DoomCyberTheme.operationalEmerald
+                accentColor: DoomCyberTheme.electricCyan
             )
 
             HolographicKpiCard(
                 title: "SUCCESSFUL REQUESTS",
                 value: "\(successCount)",
-                subtitle: totalCount > 0 ? "\(Int(Double(successCount) / Double(totalCount) * 100))% Reliability" : "Zero Requests",
-                icon: "checkmark.shield.fill",
-                accentColor: DoomCyberTheme.electricCyan
+                subtitle: totalCount > 0 ? "\(Int(Double(successCount) / Double(totalCount) * 100))% success rate" : "No requests yet",
+                icon: "checkmark.circle",
+                accentColor: DoomCyberTheme.operationalEmerald
             )
 
             HolographicKpiCard(
                 title: "FAILED REQUESTS",
                 value: "\(failedCount)",
-                subtitle: failedCount > 0 ? "Rate Limits / Outages" : "Zero Failures",
-                icon: "exclamationmark.octagon.fill",
-                accentColor: failedCount > 0 ? DoomCyberTheme.errorCrimson : DoomCyberTheme.mutedSteel
+                subtitle: failedCount > 0 ? "Network / limits" : "Zero errors",
+                icon: "exclamationmark.circle",
+                accentColor: failedCount > 0 ? DoomCyberTheme.errorCrimson : DoomCyberTheme.standbyAmber
             )
 
             HolographicKpiCard(
                 title: "RECENT FAILOVERS",
                 value: "\(failovers)",
-                subtitle: "Seamless Recoveries",
-                icon: "arrow.triangle.branch",
-                accentColor: failovers > 0 ? DoomCyberTheme.icyBlue : DoomCyberTheme.mutedSteel
+                subtitle: "Automatic recoveries",
+                icon: "arrow.triangle.2.circlepath",
+                accentColor: DoomCyberTheme.electricCyan
             )
         }
     }
@@ -94,25 +89,25 @@ public struct HolographicKpiCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // Header: Title & Icon
-            HStack {
+            // Header: Icon on left, Title on right
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                    .shadow(color: accentColor.opacity(isHovered ? 0.7 : 0.25), radius: 4)
+
                 Text(title)
                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                    .tracking(1.0)
+                    .tracking(0.6)
                     .foregroundStyle(DoomCyberTheme.restrainedSilver)
                     .lineLimit(1)
 
                 Spacer()
-
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(accentColor)
-                    .shadow(color: accentColor.opacity(isHovered ? 0.7 : 0.3), radius: 4)
             }
 
             // Numerical Value
             Text(value)
-                .font(.system(size: 19, weight: .heavy, design: .monospaced))
+                .font(.system(size: 20, weight: .heavy, design: .monospaced))
                 .tracking(0.5)
                 .foregroundStyle(Color.white)
                 .contentTransition(.numericText())
@@ -123,8 +118,10 @@ public struct HolographicKpiCard: View {
                 .foregroundStyle(DoomCyberTheme.mutedSteel)
                 .lineLimit(1)
         }
-        .padding(10)
-        .holographicCard(cornerRadius: 8, isHovered: isHovered, accentColor: accentColor)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .holographicCard(cornerRadius: 10, isHovered: isHovered, accentColor: accentColor)
         .scaleEffect(isHovered ? 1.015 : 1.0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isHovered)
         .onHover { hovering in

@@ -255,27 +255,16 @@ public struct MainWindowView: View {
                 )
 
                 if model.isSidebarExpanded {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(DoomBrand.name)
                             .font(.system(size: 16, weight: .heavy, design: .monospaced))
                             .tracking(2.5)
                             .foregroundStyle(Color.white)
 
-                        Text(DoomBrand.subtitle)
-                            .font(.system(size: 7, weight: .bold, design: .monospaced))
-                            .tracking(0.9)
-                            .foregroundStyle(DoomCyberTheme.electricCyan)
-
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(DoomCyberTheme.operationalEmerald)
-                                .frame(width: 4, height: 4)
-                                .shadow(color: DoomCyberTheme.operationalEmerald, radius: 2)
-                            Text("SYS.ONLINE")
-                                .font(.system(size: 7, weight: .bold, design: .monospaced))
-                                .tracking(0.8)
-                                .foregroundStyle(DoomCyberTheme.operationalEmerald)
-                        }
+                        Text("CYBER OPERATING SYSTEM")
+                            .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                     .transition(.opacity.combined(with: .move(edge: .leading)))
                 }
@@ -283,94 +272,114 @@ public struct MainWindowView: View {
                 Spacer()
             }
             .padding(.horizontal, model.isSidebarExpanded ? DoomTheme.Spacing.m : 8)
-            .padding(.vertical, DoomTheme.Spacing.m)
+            .padding(.vertical, 14)
 
-            Divider().background(DoomCyberTheme.electricCyan.opacity(0.18))
-
-            // Navigation Items List
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 4) {
-                    ForEach(MainWindowModel.ControlCenterSection.sidebarSections) { section in
-                        CyberSidebarItemButton(
-                            section: section,
-                            isSelected: model.selectedSection == section,
-                            isExpanded: model.isSidebarExpanded,
-                            action: {
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                    model.setControlCenterSection(section)
-                                }
-                            }
-                        )
+            // Navigation Items List with Faint Circular Radar HUD
+            ZStack(alignment: .bottom) {
+                // Subtle circular HUD radar/reticle graphic in lower sidebar
+                if model.isSidebarExpanded {
+                    Canvas { context, size in
+                        let center = CGPoint(x: size.width / 2, y: size.height * 0.72)
+                        let r: CGFloat = 65
+                        for circleR in [r * 0.35, r * 0.7, r] {
+                            var path = Path()
+                            path.addArc(center: center, radius: circleR, startAngle: .zero, endAngle: .degrees(360), clockwise: false)
+                            context.stroke(path, with: .color(DoomCyberTheme.electricCyan.opacity(0.08)), lineWidth: 0.8)
+                        }
+                        // Crosshairs
+                        var crosshair = Path()
+                        crosshair.move(to: CGPoint(x: center.x - r, y: center.y))
+                        crosshair.addLine(to: CGPoint(x: center.x + r, y: center.y))
+                        crosshair.move(to: CGPoint(x: center.x, y: center.y - r))
+                        crosshair.addLine(to: CGPoint(x: center.x, y: center.y + r))
+                        context.stroke(crosshair, with: .color(DoomCyberTheme.electricCyan.opacity(0.08)), lineWidth: 0.8)
                     }
+                    .frame(height: 200)
+                    .allowsHitTesting(false)
                 }
-                .padding(.vertical, DoomTheme.Spacing.s)
-                .padding(.horizontal, model.isSidebarExpanded ? 8 : 4)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 5) {
+                        ForEach(MainWindowModel.ControlCenterSection.sidebarSections) { section in
+                            CyberSidebarItemButton(
+                                section: section,
+                                isSelected: model.selectedSection == section,
+                                isExpanded: model.isSidebarExpanded,
+                                action: {
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                        model.setControlCenterSection(section)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, model.isSidebarExpanded ? 10 : 4)
+                }
             }
 
             Spacer()
 
-            Divider().background(DoomCyberTheme.electricCyan.opacity(0.18))
-
-            // Sidebar Footer: Version & Collapse Toggle
-            HStack {
-                if model.isSidebarExpanded {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(DoomBrand.systemVersion)
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
-                        Text("CYBER OS // OPERATIONAL")
-                            .font(.system(size: 7.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
-                    }
-                    .transition(.opacity)
+            // Sidebar Footer: Tech Framed Badge & Collapse Toggle
+            if model.isSidebarExpanded {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("DOOM v1.0")
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.white)
+                    Text("CYBER OS")
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                 }
-
-                Spacer()
-
-                Button(action: {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                        model.toggleSidebar()
-                    }
-                }) {
-                    Image(systemName: model.isSidebarExpanded ? "sidebar.left" : "sidebar.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
-                        .frame(width: 26, height: 26)
-                        .background(DoomCyberTheme.darkGraphite.opacity(0.8))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(DoomCyberTheme.electricCyan.opacity(0.3), lineWidth: 1)
-                        )
-                }
-                .buttonStyle(.plain)
-                .help(model.isSidebarExpanded ? "Collapse Sidebar" : "Expand Sidebar")
-                .accessibilityLabel(model.isSidebarExpanded ? "Collapse Sidebar" : "Expand Sidebar")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(DoomCyberTheme.darkGraphite.opacity(0.9))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(DoomCyberTheme.electricCyan.opacity(0.35), lineWidth: 1)
+                )
+                .overlay(
+                    TechCornerBracketShape(bracketLength: 6, bracketWidth: 1.5)
+                        .stroke(DoomCyberTheme.electricCyan, lineWidth: 1.5)
+                )
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, model.isSidebarExpanded ? DoomTheme.Spacing.m : 8)
-            .padding(.vertical, DoomTheme.Spacing.s)
         }
-        .frame(width: model.isSidebarExpanded ? 200 : 56)
-        .background(DoomCyberTheme.darkGraphite.opacity(0.95))
+        .frame(width: model.isSidebarExpanded ? 205 : 56)
+        .background(DoomCyberTheme.midnightBlack.opacity(0.96))
+        .overlay(
+            // Right edge border with vertical cyan bracket ticks
+            HStack {
+                Spacer()
+                VStack(spacing: 24) {
+                    Rectangle()
+                        .fill(DoomCyberTheme.electricCyan.opacity(0.7))
+                        .frame(width: 2, height: 16)
+                    Spacer()
+                    Rectangle()
+                        .fill(DoomCyberTheme.electricCyan.opacity(0.7))
+                        .frame(width: 2, height: 16)
+                }
+                .padding(.vertical, 40)
+            }
+        )
     }
 
     // MARK: - Minimal Cyber Top Header
 
     private var cyberTopHeader: some View {
         HStack(spacing: DoomTheme.Spacing.m) {
-            // Breadcrumbs / Section Title
+            // Breadcrumbs: // DOOM / OVERVIEW
             HStack(spacing: 6) {
-                Text("// SYS.HUD")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                Text("// DOOM /")
+                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Text(">")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
-
                 Text(model.selectedSection.rawValue.uppercased())
-                    .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
-                    .tracking(1.8)
+                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                    .tracking(1.5)
                     .foregroundStyle(Color.white)
             }
 
@@ -379,23 +388,23 @@ public struct MainWindowView: View {
             // Active Provider Pill
             HStack(spacing: 6) {
                 Circle()
-                    .fill(DoomCyberTheme.electricCyan)
+                    .fill(DoomCyberTheme.operationalEmerald)
                     .frame(width: 6, height: 6)
-                    .shadow(color: DoomCyberTheme.electricCyan, radius: 3)
+                    .shadow(color: DoomCyberTheme.operationalEmerald, radius: 4)
 
                 Text(model.activeProviderID.displayName.uppercased())
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(Color.white)
 
                 if model.isFailoverEnabled {
                     Text("· AUTO-FAILOVER")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .foregroundStyle(DoomCyberTheme.operationalEmerald)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4.5)
-            .background(DoomCyberTheme.darkGraphite.opacity(0.9))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background(DoomCyberTheme.darkGraphite.opacity(0.92))
             .clipShape(Capsule())
             .overlay(
                 Capsule().stroke(DoomCyberTheme.electricCyan.opacity(0.35), lineWidth: 1)
@@ -406,16 +415,16 @@ public struct MainWindowView: View {
                 let nextTheme: AppTheme = (model.appTheme == .dark ? .light : .dark)
                 model.setTheme(nextTheme)
             }) {
-                Image(systemName: model.appTheme == .dark ? "sun.max.fill" : "moon.stars.fill")
+                Image(systemName: "moon.stars.fill")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(DoomCyberTheme.electricCyan)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
                     .background(DoomCyberTheme.darkGraphite.opacity(0.85))
                     .clipShape(Circle())
                     .overlay(Circle().stroke(DoomCyberTheme.electricCyan.opacity(0.35), lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .help("Toggle Theme (\(model.appTheme == .dark ? "Light" : "Dark"))")
+            .help("Toggle Theme")
             .accessibilityLabel("Toggle Theme")
 
             // Settings Shortcut Button
@@ -425,7 +434,7 @@ public struct MainWindowView: View {
                 Image(systemName: "gearshape")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(DoomCyberTheme.electricCyan)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
                     .background(DoomCyberTheme.darkGraphite.opacity(0.85))
                     .clipShape(Circle())
                     .overlay(Circle().stroke(DoomCyberTheme.electricCyan.opacity(0.35), lineWidth: 1))
@@ -436,7 +445,7 @@ public struct MainWindowView: View {
         }
         .padding(.horizontal, DoomTheme.Spacing.l)
         .padding(.vertical, 8)
-        .background(DoomCyberTheme.darkGraphite.opacity(0.95))
+        .background(DoomCyberTheme.midnightBlack.opacity(0.96))
     }
 
     private var statusBadge: some View {
@@ -2513,13 +2522,7 @@ private struct CyberSidebarItemButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                // Active indicator bar
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(isSelected ? DoomCyberTheme.electricCyan : Color.clear)
-                    .frame(width: 3, height: 18)
-                    .shadow(color: isSelected ? DoomCyberTheme.electricCyan : Color.clear, radius: 4)
-
+            HStack(spacing: 10) {
                 Image(systemName: section.iconName)
                     .font(.system(size: 13, weight: isSelected ? .bold : .medium))
                     .foregroundStyle(
@@ -2527,35 +2530,46 @@ private struct CyberSidebarItemButton: View {
                             ? DoomCyberTheme.electricCyan
                             : (isHovered ? DoomCyberTheme.icyBlue : DoomCyberTheme.mutedSteel)
                     )
-                    .frame(width: 20)
-                    .shadow(color: isSelected ? DoomCyberTheme.electricCyan.opacity(0.6) : Color.clear, radius: 3)
+                    .frame(width: 22)
+                    .shadow(
+                        color: isSelected ? DoomCyberTheme.electricCyan.opacity(0.8) : Color.clear,
+                        radius: 5
+                    )
 
                 if isExpanded {
                     Text(section.rawValue)
-                        .font(.system(size: 11.5, weight: isSelected ? .bold : .medium, design: .monospaced))
-                        .foregroundStyle(isSelected ? Color.white : (isHovered ? DoomCyberTheme.restrainedSilver : DoomCyberTheme.mutedSteel))
+                        .font(.system(size: 12, weight: isSelected ? .bold : .medium))
+                        .foregroundStyle(
+                            isSelected
+                                ? Color.white
+                                : (isHovered ? DoomCyberTheme.restrainedSilver : DoomCyberTheme.mutedSteel)
+                        )
                         .lineLimit(1)
                     Spacer()
                 }
             }
-            .padding(.vertical, 7)
-            .padding(.trailing, isExpanded ? 8 : 2)
+            .padding(.vertical, 8)
+            .padding(.horizontal, isExpanded ? 10 : 6)
             .background(
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: 8)
                     .fill(
                         isSelected
-                            ? DoomCyberTheme.electricCyan.opacity(0.12)
-                            : (isHovered ? DoomCyberTheme.elevatedGraphite.opacity(0.6) : Color.clear)
+                            ? DoomCyberTheme.electricCyan.opacity(0.15)
+                            : (isHovered ? DoomCyberTheme.elevatedGraphite.opacity(0.7) : Color.clear)
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: 8)
                     .stroke(
                         isSelected
-                            ? DoomCyberTheme.electricCyan.opacity(0.4)
-                            : (isHovered ? DoomCyberTheme.electricCyan.opacity(0.2) : Color.clear),
-                        lineWidth: 1
+                            ? DoomCyberTheme.electricCyan
+                            : (isHovered ? DoomCyberTheme.electricCyan.opacity(0.3) : Color.clear),
+                        lineWidth: isSelected ? 1.5 : 1
                     )
+            )
+            .shadow(
+                color: isSelected ? DoomCyberTheme.electricCyan.opacity(0.35) : Color.clear,
+                radius: 6
             )
             .contentShape(Rectangle())
         }

@@ -1,113 +1,81 @@
 import SwiftUI
 import DoomCore
 
-/// Futuristic horizontal provider-routing visualization showing active provider,
-/// availability, priority order, selected models, and animated failover data conduits.
+/// Futuristic horizontal provider-routing visualization matching the reference interface.
+/// Features the `▲ ACTIVE PRIMARY` badge, glowing cyan active card, provider icons (Gemini, Groq, FreeLLMAPI),
+/// selected models, and animated `>>>` connection chevrons.
 @MainActor
 public struct ProviderPriorityPipelineView: View {
     @Bindable public var model: MainWindowModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var conduitPhase: CGFloat = 0
+    @State private var chevronPhase: Int = 0
 
     public init(model: MainWindowModel) {
         self.model = model
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-            // Header Bar
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+        HStack(spacing: 0) {
+            let priorityList = model.providerPriority
 
-                    Text("PROVIDER ROUTING PIPELINE // PRIORITY STACK")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .tracking(1.8)
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
-                }
-
-                Spacer()
-
-                // Failover Status Badge
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(model.isFailoverEnabled ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber)
-                        .frame(width: 6, height: 6)
-                        .shadow(
-                            color: (model.isFailoverEnabled ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.8),
-                            radius: 4
-                        )
-
-                    Text(model.isFailoverEnabled ? "AUTO-FAILOVER: ARMED" : "AUTO-FAILOVER: STANDBY")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(model.isFailoverEnabled ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(
-                    (model.isFailoverEnabled ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.12)
-                )
-                .clipShape(Capsule())
-                .overlay(
-                    Capsule()
-                        .stroke(
-                            (model.isFailoverEnabled ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.3),
-                            lineWidth: 1
-                        )
-                )
-            }
-
-            // Horizontal Node Chain
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    let priorityList = model.providerPriority
-
-                    ForEach(Array(priorityList.enumerated()), id: \.element) { index, provider in
-                        providerNodeCard(provider: provider, index: index)
-
-                        if index < priorityList.count - 1 {
-                            animatedConduitLine(isArmed: model.isFailoverEnabled)
-                                .frame(width: 44)
+            ForEach(Array(priorityList.enumerated()), id: \.element) { index, provider in
+                VStack(alignment: .leading, spacing: 3) {
+                    // Active Primary Marker Label
+                    if model.activeProviderID == provider {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrowtriangle.up.fill")
+                                .font(.system(size: 7))
+                            Text("ACTIVE PRIMARY")
+                                .font(.system(size: 8, weight: .black, design: .monospaced))
+                                .tracking(1.0)
                         }
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .padding(.leading, 6)
+                        .transition(.opacity)
+                    } else {
+                        // Invisible placeholder for height alignment
+                        Text(" ")
+                            .font(.system(size: 8, weight: .black, design: .monospaced))
+                    }
+
+                    providerCardView(provider: provider, index: index)
+                }
+
+                if index < priorityList.count - 1 {
+                    VStack {
+                        Spacer().frame(height: 14)
+                        chevronConnector
+                            .frame(width: 48)
                     }
                 }
-                .padding(.vertical, 4)
-                .padding(.horizontal, 2)
             }
+
+            Spacer()
         }
-        .padding(DoomTheme.Spacing.m)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+        .padding(.horizontal, 4)
         .onAppear {
             if !reduceMotion {
-                withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) {
-                    conduitPhase = 1.0
+                withAnimation(.linear(duration: 0.8).repeatForever(autoreverses: false)) {
+                    chevronPhase = 1
                 }
             }
         }
     }
 
-    // MARK: - Node Card
+    // MARK: - Provider Card
 
-    private func providerNodeCard(provider: ProviderID, index: Int) -> some View {
+    private func providerCardView(provider: ProviderID, index: Int) -> some View {
         let isActive = (model.activeProviderID == provider)
         let cardState = model.providerStates[provider]
         let hasKey = cardState?.hasKey ?? false
         let isEnabled = cardState?.config.isEnabled ?? true
-        let currentModel = cardState?.config.selectedModel ?? provider.defaultModelID
+        let selectedModel = cardState?.config.selectedModel ?? provider.defaultModelID
 
         let statusColor: Color = {
             if !isEnabled { return DoomCyberTheme.mutedSteel }
             if !hasKey { return DoomCyberTheme.standbyAmber }
-            return isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.operationalEmerald
-        }()
-
-        let statusText: String = {
-            if !isEnabled { return "DISABLED" }
-            if !hasKey { return "KEY NEEDED" }
-            return isActive ? "ACTIVE ROUTE" : "HOT STANDBY"
+            return isActive ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.electricCyan
         }()
 
         return Button(action: {
@@ -115,119 +83,126 @@ public struct ProviderPriorityPipelineView: View {
                 model.setActiveProvider(provider)
             }
         }) {
-            VStack(alignment: .leading, spacing: 6) {
-                // Top Tag: Priority Rank & Status Dot
-                HStack {
-                    Text(String(format: "#%02d", index + 1))
-                        .font(.system(size: 9, weight: .black, design: .monospaced))
-                        .foregroundStyle(isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.restrainedSilver)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(
-                            (isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.darkGraphite).opacity(0.25)
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
+            HStack(spacing: 10) {
+                // Provider Brand Icon
+                providerBrandIcon(for: provider)
 
-                    Spacer()
+                // Provider Name & Model
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.displayName)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(isActive ? Color.white : DoomCyberTheme.restrainedSilver)
+                        .lineLimit(1)
 
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(statusColor)
-                            .frame(width: 5, height: 5)
-                            .shadow(color: statusColor.opacity(0.8), radius: 3)
-
-                        Text(statusText)
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .foregroundStyle(statusColor)
+                    if isActive {
+                        Text(selectedModel)
+                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.icyBlue.opacity(0.85))
+                            .lineLimit(1)
                     }
                 }
 
-                // Provider Name
-                Text(provider.displayName)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(isActive ? Color.white : DoomCyberTheme.restrainedSilver)
-                    .lineLimit(1)
+                Spacer()
 
-                // Selected Model Pill
-                HStack(spacing: 4) {
-                    Image(systemName: "cpu")
-                        .font(.system(size: 9))
-                        .foregroundStyle(DoomCyberTheme.icyBlue)
-
-                    Text(currentModel)
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
-                        .lineLimit(1)
+                // Status Indicator Dot or Active Badge
+                if isActive {
+                    Image(systemName: "arrowtriangle.up.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                        .padding(.trailing, 2)
+                } else {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 6, height: 6)
+                        .shadow(color: statusColor.opacity(0.7), radius: 3)
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2.5)
-                .background(Color.black.opacity(0.4))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
             }
-            .frame(width: 172)
-            .padding(10)
+            .frame(width: isActive ? 200 : 165, height: 46)
+            .padding(.horizontal, 12)
             .background(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 10)
                     .fill(
                         isActive
                             ? DoomCyberTheme.elevatedGraphite.opacity(0.95)
-                            : DoomCyberTheme.darkGraphite.opacity(0.7)
+                            : DoomCyberTheme.darkGraphite.opacity(0.75)
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 10)
                     .stroke(
                         isActive
-                            ? DoomCyberTheme.electricCyan.opacity(0.75)
-                            : DoomCyberTheme.icyBlue.opacity(0.2),
+                            ? DoomCyberTheme.electricCyan
+                            : DoomCyberTheme.electricCyan.opacity(0.2),
                         lineWidth: isActive ? 1.5 : 1
                     )
             )
             .shadow(
-                color: isActive ? DoomCyberTheme.electricCyan.opacity(0.2) : Color.clear,
-                radius: 8
+                color: isActive ? DoomCyberTheme.electricCyan.opacity(0.4) : Color.clear,
+                radius: 10
             )
         }
         .buttonStyle(.plain)
-        .help("Click to select \(provider.displayName) as active provider")
+        .help("Click to set \(provider.displayName) as active primary")
     }
 
-    // MARK: - Animated Conduit Line
+    // MARK: - Brand Icons
 
-    private func animatedConduitLine(isArmed: Bool) -> some View {
-        ZStack {
-            // Static background conduit track
-            Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            DoomCyberTheme.electricCyan.opacity(0.4),
-                            DoomCyberTheme.icyBlue.opacity(0.2),
-                            DoomCyberTheme.electricCyan.opacity(0.4)
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-                .frame(height: 2)
-
-            // Flowing cyan energy pulse
-            if isArmed && !reduceMotion {
+    @ViewBuilder
+    private func providerBrandIcon(for provider: ProviderID) -> some View {
+        switch provider {
+        case .gemini:
+            // Google G stylized icon
+            ZStack {
                 Circle()
-                    .fill(DoomCyberTheme.electricCyan)
-                    .frame(width: 6, height: 6)
-                    .shadow(color: DoomCyberTheme.electricCyan, radius: 4)
-                    .offset(x: -20 + (40 * conduitPhase))
+                    .fill(Color(red: 0.12, green: 0.16, blue: 0.24))
+                    .frame(width: 24, height: 24)
 
-                // Direction chevron
+                Text("G")
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.26, green: 0.52, blue: 0.96),
+                                Color(red: 0.92, green: 0.26, blue: 0.21),
+                                Color(red: 0.98, green: 0.73, blue: 0.01),
+                                Color(red: 0.20, green: 0.66, blue: 0.33)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
+
+        case .groq:
+            // Orange Infinity Loop
+            Image(systemName: "infinity")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(DoomCyberTheme.groqOrange)
+                .frame(width: 24, height: 24)
+
+        case .freeLLMAPI:
+            // Stacked Layers
+            Image(systemName: "square.3.layers.3d")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(DoomCyberTheme.electricCyan)
+                .frame(width: 24, height: 24)
+        }
+    }
+
+    // MARK: - Animated Chevron Connector
+
+    private var chevronConnector: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<3) { i in
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(DoomCyberTheme.electricCyan.opacity(0.8))
-            } else {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(
+                        reduceMotion
+                            ? DoomCyberTheme.electricCyan.opacity(0.6)
+                            : DoomCyberTheme.electricCyan.opacity(i == chevronPhase ? 1.0 : 0.4)
+                    )
             }
         }
+        .shadow(color: DoomCyberTheme.electricCyan.opacity(0.4), radius: 3)
     }
 }

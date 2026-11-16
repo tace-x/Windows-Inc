@@ -293,14 +293,14 @@ public final class MainWindowModel {
 
         public var iconName: String {
             switch self {
-            case .overview: return "square.grid.2x2"
+            case .overview: return "house"
             case .providers: return "server.rack"
-            case .modelLibrary: return "cpu"
+            case .modelLibrary: return "cube"
             case .intelligence, .autonomous: return "brain.head.profile"
-            case .memory, .performance: return "memorychip"
-            case .automation: return "bolt.square"
-            case .diagnostics: return "stethoscope"
-            case .permissions: return "lock.shield"
+            case .memory, .performance: return "calendar"
+            case .automation: return "bolt"
+            case .diagnostics: return "waveform.path.ecg"
+            case .permissions: return "shield"
             case .settings, .workspace: return "gearshape"
             case .routing: return "arrow.triangle.branch"
             case .geminiWeb: return "globe"

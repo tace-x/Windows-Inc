@@ -45,20 +45,21 @@ struct CyberIntelligenceInterfaceTests {
         #expect(DoomCyberTheme.operationalEmerald != Color.clear)
         #expect(DoomCyberTheme.standbyAmber != Color.clear)
         #expect(DoomCyberTheme.errorCrimson != Color.clear)
+        #expect(DoomCyberTheme.groqOrange != Color.clear)
     }
 
     @Test("HolographicIntelligenceCoreView initializes properly")
     @MainActor
     func testHolographicCore() {
-        let core = HolographicIntelligenceCoreView(diameter: 180)
-        #expect(core.diameter == 180)
+        let core = HolographicIntelligenceCoreView(diameter: 165)
+        #expect(core.diameter == 165)
     }
 
     @Test("HolographicWaveformView initializes properly")
     @MainActor
     func testWaveform() {
-        let waveform = HolographicWaveformView(height: 32, isTransmitting: true)
-        #expect(waveform.height == 32)
+        let waveform = HolographicWaveformView(height: 80, isTransmitting: true)
+        #expect(waveform.height == 80)
         #expect(waveform.isTransmitting == true)
     }
 
@@ -67,13 +68,49 @@ struct CyberIntelligenceInterfaceTests {
     func testKpiCard() {
         let card = HolographicKpiCard(
             title: "CONFIGURED PROVIDERS",
-            value: "3 / 3",
+            value: "1 / 3",
             subtitle: "Stored in Keychain",
-            icon: "server.rack",
+            icon: "square.stack.3d.up",
             accentColor: DoomCyberTheme.electricCyan
         )
         #expect(card.title == "CONFIGURED PROVIDERS")
-        #expect(card.value == "3 / 3")
+        #expect(card.value == "1 / 3")
+    }
+
+    @Test("ProviderPriorityPipelineView can be instantiated")
+    @MainActor
+    func testProviderPriorityPipeline() {
+        let model = MainWindowModel(
+            context: makeContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: TestPermissionChecker(),
+                preferences: TestPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        let pipeline = ProviderPriorityPipelineView(model: model)
+        #expect(pipeline.model.activeProviderID == .gemini)
+    }
+
+    @Test("CyberMetricsGrid can be instantiated")
+    @MainActor
+    func testMetricsGrid() {
+        let model = MainWindowModel(
+            context: makeContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: TestPermissionChecker(),
+                preferences: TestPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        let grid = CyberMetricsGrid(model: model)
+        #expect(grid.model.providerPriority.count >= 3)
     }
 
     @Test("CyberOverviewView can be instantiated with MainWindowModel")
