@@ -159,3 +159,253 @@ public extension View {
         self.modifier(HolographicCardModifier(cornerRadius: cornerRadius, isHovered: isHovered, accentColor: accentColor))
     }
 }
+
+// MARK: - Reusable Cyber UI Components
+
+public struct CyberSectionHeader: View {
+    public let tag: String
+    public let title: String
+    public let subtitle: String
+
+    public init(tag: String, title: String, subtitle: String) {
+        self.tag = tag
+        self.title = title
+        self.subtitle = subtitle
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(tag)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                Text("·")
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                Text(title)
+                    .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                    .tracking(1.8)
+                    .foregroundStyle(Color.white)
+            }
+            Text(subtitle)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(DoomCyberTheme.mutedSteel)
+        }
+    }
+}
+
+public enum CyberButtonStyle: Sendable {
+    case primary
+    case secondary
+    case destructive
+}
+
+public struct CyberButton: View {
+    public let title: String
+    public let icon: String?
+    public let style: CyberButtonStyle
+    public let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    public init(
+        title: String,
+        icon: String? = nil,
+        style: CyberButtonStyle = .secondary,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.icon = icon
+        self.style = style
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .bold))
+                }
+                Text(title)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .tracking(0.5)
+            }
+            .foregroundStyle(foregroundColor)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(backgroundColor)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(borderColor, lineWidth: 1)
+            )
+            .shadow(color: shadowColor, radius: isHovered ? 8 : 4)
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: isHovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+    }
+
+    private var foregroundColor: Color {
+        switch style {
+        case .primary:
+            return Color.black
+        case .secondary:
+            return isHovered ? Color.white : DoomCyberTheme.restrainedSilver
+        case .destructive:
+            return isHovered ? Color.white : DoomCyberTheme.errorCrimson
+        }
+    }
+
+    private var backgroundColor: Color {
+        switch style {
+        case .primary:
+            return isHovered ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.9)
+        case .secondary:
+            return isHovered ? DoomCyberTheme.elevatedGraphite : DoomCyberTheme.darkGraphite.opacity(0.8)
+        case .destructive:
+            return isHovered ? DoomCyberTheme.errorCrimson.opacity(0.8) : DoomCyberTheme.errorCrimson.opacity(0.15)
+        }
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .primary:
+            return DoomCyberTheme.electricCyan
+        case .secondary:
+            return isHovered ? DoomCyberTheme.electricCyan.opacity(0.8) : DoomCyberTheme.electricCyan.opacity(0.3)
+        case .destructive:
+            return isHovered ? DoomCyberTheme.errorCrimson : DoomCyberTheme.errorCrimson.opacity(0.5)
+        }
+    }
+
+    private var shadowColor: Color {
+        switch style {
+        case .primary:
+            return DoomCyberTheme.electricCyan.opacity(isHovered ? 0.5 : 0.2)
+        case .secondary:
+            return isHovered ? DoomCyberTheme.electricCyan.opacity(0.2) : Color.clear
+        case .destructive:
+            return DoomCyberTheme.errorCrimson.opacity(isHovered ? 0.4 : 0.1)
+        }
+    }
+}
+
+public enum CyberBadgeStatus: Sendable {
+    case operational
+    case standby
+    case error
+    case info
+}
+
+public struct CyberStatusBadge: View {
+    public let text: String
+    public let status: CyberBadgeStatus
+
+    public init(_ text: String, status: CyberBadgeStatus = .info) {
+        self.text = text
+        self.status = status
+    }
+
+    private var color: Color {
+        switch status {
+        case .operational: return DoomCyberTheme.operationalEmerald
+        case .standby: return DoomCyberTheme.standbyAmber
+        case .error: return DoomCyberTheme.errorCrimson
+        case .info: return DoomCyberTheme.electricCyan
+        }
+    }
+
+    public var body: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 5, height: 5)
+                .shadow(color: color.opacity(0.8), radius: 3)
+
+            Text(text)
+                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                .tracking(0.6)
+                .foregroundStyle(color)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3.5)
+        .background(color.opacity(0.12))
+        .clipShape(Capsule())
+        .overlay(
+            Capsule().stroke(color.opacity(0.35), lineWidth: 1)
+        )
+    }
+}
+
+public struct CyberTextField: View {
+    public let placeholder: String
+    @Binding public var text: String
+    public let isSecure: Bool
+    public let icon: String?
+
+    @FocusState private var isFocused: Bool
+
+    public init(
+        placeholder: String,
+        text: Binding<String>,
+        isSecure: Bool = false,
+        icon: String? = nil
+    ) {
+        self.placeholder = placeholder
+        self._text = text
+        self.isSecure = isSecure
+        self.icon = icon
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 11))
+                    .foregroundStyle(isFocused ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
+            }
+
+            if isSecure {
+                SecureField(placeholder, text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color.white)
+                    .focused($isFocused)
+            } else {
+                TextField(placeholder, text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color.white)
+                    .focused($isFocused)
+            }
+
+            if !text.isEmpty {
+                Button(action: { text = "" }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(DoomCyberTheme.midnightBlack.opacity(0.8))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(
+                    isFocused ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.25),
+                    lineWidth: isFocused ? 1.5 : 1
+                )
+        )
+        .shadow(
+            color: isFocused ? DoomCyberTheme.electricCyan.opacity(0.25) : Color.clear,
+            radius: 6
+        )
+    }
+}

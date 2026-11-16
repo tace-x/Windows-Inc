@@ -15,9 +15,12 @@ public struct DoomSettingsView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
-            // Header
-            headerCard
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            CyberSectionHeader(
+                tag: "// SYS.SETTINGS",
+                title: "SYSTEM SETTINGS & PREFERENCES",
+                subtitle: "Configure global hotkeys, window geometry persistence, visual themes, and privacy safeguards."
+            )
 
             // 1. Appearance Section
             appearanceCard
@@ -36,34 +39,18 @@ public struct DoomSettingsView: View {
         }
     }
 
-    private var headerCard: some View {
-        HStack(spacing: DoomTheme.Spacing.s) {
-            Image(systemName: "gearshape.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
-
-            Text("APPLICATION SETTINGS & PREFERENCES")
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .tracking(2.0)
-                .foregroundStyle(DoomTheme.metal)
-
-            Spacer()
-        }
-        .padding(.vertical, 4)
-    }
-
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("APPEARANCE & THEME")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.textTertiary)
+                .foregroundStyle(DoomCyberTheme.electricCyan)
 
             HStack(spacing: DoomTheme.Spacing.m) {
                 // Dark Theme Card
                 themeSelectionCard(
                     theme: .dark,
-                    title: "Dark Cyber (#131314)",
-                    subtitle: "Metallic graphite surfaces, cool white typography & restrained emerald accents.",
+                    title: "Dark Cyber Mode",
+                    subtitle: "Midnight black canvas, holographic cyan accents & silver typography.",
                     isSelected: model.appTheme == .dark
                 )
 
@@ -71,18 +58,13 @@ public struct DoomSettingsView: View {
                 themeSelectionCard(
                     theme: .light,
                     title: "Light High-Contrast",
-                    subtitle: "Clean white canvas, deep typography & refined emerald accents.",
+                    subtitle: "Crisp white canvas, high-contrast typography & refined cyan accents.",
                     isSelected: model.appTheme == .light
                 )
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 
     private func themeSelectionCard(
@@ -100,42 +82,47 @@ public struct DoomSettingsView: View {
                 HStack {
                     Image(systemName: theme == .dark ? "moon.stars.fill" : "sun.max.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(isSelected ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.textSecondary)
+                        .foregroundStyle(isSelected ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
 
                     Text(title)
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .foregroundStyle(Color.white)
 
                     Spacer()
 
                     if isSelected {
                         Circle()
-                            .fill(Color(red: 0.06, green: 0.72, blue: 0.51))
+                            .fill(DoomCyberTheme.electricCyan)
                             .frame(width: 8, height: 8)
+                            .shadow(color: DoomCyberTheme.electricCyan.opacity(0.8), radius: 4)
                     }
                 }
 
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
                     .lineLimit(2)
             }
             .padding(DoomTheme.Spacing.m)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 theme == .dark
-                    ? Color(red: 0.07, green: 0.07, blue: 0.08)
-                    : Color(red: 0.95, green: 0.96, blue: 0.98)
+                    ? DoomCyberTheme.midnightBlack.opacity(0.8)
+                    : Color(red: 0.15, green: 0.20, blue: 0.30).opacity(0.6)
             )
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
+                RoundedRectangle(cornerRadius: 8)
                     .stroke(
                         isSelected
-                            ? Color(red: 0.06, green: 0.72, blue: 0.51)
-                            : DoomTheme.steel.opacity(0.3),
+                            ? DoomCyberTheme.electricCyan
+                            : DoomCyberTheme.electricCyan.opacity(0.2),
                         lineWidth: isSelected ? 1.5 : 1
                     )
+            )
+            .shadow(
+                color: isSelected ? DoomCyberTheme.electricCyan.opacity(0.25) : Color.clear,
+                radius: 6
             )
         }
         .buttonStyle(.plain)
@@ -146,7 +133,7 @@ public struct DoomSettingsView: View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("WORKSPACE & WINDOW BEHAVIOR")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.textTertiary)
+                .foregroundStyle(DoomCyberTheme.electricCyan)
 
             VStack(spacing: DoomTheme.Spacing.s) {
                 Toggle(isOn: Binding(
@@ -155,90 +142,74 @@ public struct DoomSettingsView: View {
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Restore Window Geometry")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Remember floating panel position, size, and opacity across launches.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                 }
                 .toggleStyle(.switch)
-                .tint(DoomTheme.accent)
+                .tint(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.separator)
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Reset Floating Panel Geometry")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(DoomTheme.textPrimary)
-                        Text("Revert floating panel to default top-right screen coordinates and size.")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
+                        Text("Revert floating panel to default top-right screen coordinates and dimensions.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
 
                     Spacer()
 
-                    Button("Reset Window Frame") {
+                    CyberButton(
+                        title: "RESET WINDOW FRAME",
+                        icon: "arrow.counterclockwise",
+                        style: .secondary
+                    ) {
                         model.resetLayout()
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(DoomTheme.control)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                            .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-                    )
                 }
 
-                Divider().background(DoomTheme.separator)
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Startup Sequence Animation")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(DoomTheme.textPrimary)
-                        Text("Replay the cybernetic neural core startup sequence.")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
+                        Text("Replay the cybernetic neural core initialization sequence.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
 
                     Spacer()
 
-                    Button("Replay Startup") {
+                    CyberButton(
+                        title: "REPLAY STARTUP",
+                        icon: "play.circle.fill",
+                        style: .primary
+                    ) {
                         withAnimation(.easeInOut(duration: 0.25)) {
                             model.isStartupSequenceActive = true
                         }
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color(red: 0.06, green: 0.72, blue: 0.51).opacity(0.12))
-                    .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                            .stroke(Color(red: 0.06, green: 0.72, blue: 0.51).opacity(0.3), lineWidth: 1)
-                    )
                 }
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 
     private var shortcutsCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("GLOBAL KEYBOARD SHORTCUTS")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.textTertiary)
+                .foregroundStyle(DoomCyberTheme.electricCyan)
 
             VStack(spacing: DoomTheme.Spacing.s) {
                 shortcutRow(
@@ -247,7 +218,7 @@ public struct DoomSettingsView: View {
                     description: "Instantly display or dismiss the native floating DOOM workspace."
                 )
 
-                Divider().background(DoomTheme.separator)
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
 
                 shortcutRow(
                     title: "Master Copy to Clipboard",
@@ -255,7 +226,7 @@ public struct DoomSettingsView: View {
                     description: "Acquire foreground application selected text directly to macOS clipboard."
                 )
 
-                Divider().background(DoomTheme.separator)
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
 
                 shortcutRow(
                     title: "Gemini Selection Handoff",
@@ -265,38 +236,34 @@ public struct DoomSettingsView: View {
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 
     private func shortcutRow(title: String, shortcut: String, description: String) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.white)
                 Text(description)
                     .font(.system(size: 11))
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
             }
 
             Spacer()
 
             Text(shortcut)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
+                .foregroundStyle(DoomCyberTheme.electricCyan)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(DoomTheme.surface)
+                .padding(.vertical, 5)
+                .background(DoomCyberTheme.midnightBlack)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(DoomTheme.steel.opacity(0.4), lineWidth: 1)
+                        .stroke(DoomCyberTheme.electricCyan.opacity(0.4), lineWidth: 1)
                 )
+                .shadow(color: DoomCyberTheme.electricCyan.opacity(0.2), radius: 4)
         }
     }
 
@@ -304,87 +271,72 @@ public struct DoomSettingsView: View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("DISPLAY PRIVACY & SHARING EXCLUSION")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.textTertiary)
+                .foregroundStyle(DoomCyberTheme.electricCyan)
 
             VStack(spacing: DoomTheme.Spacing.s) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Window Sharing Protection")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Hides floating assistant windows during ScreenCapture and screen shares.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
 
                     Spacer()
 
-                    Button("Review Privacy Notice…") {
+                    CyberButton(
+                        title: "REVIEW PRIVACY NOTICE…",
+                        icon: "shield.fill",
+                        style: .secondary
+                    ) {
                         onOpenPrivacyNotice()
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(DoomTheme.control)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                            .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-                    )
                 }
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("ABOUT DOOM")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.textTertiary)
+                .foregroundStyle(DoomCyberTheme.electricCyan)
 
             HStack(spacing: DoomTheme.Spacing.l) {
-                DoomLogoView(size: 64, showGlow: true)
+                DoomLogoView(size: 64, showGlow: true, glowColor: DoomCyberTheme.electricCyan)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(DoomBrand.name)
-                        .font(.system(size: 18, weight: .black, design: .monospaced))
+                        .font(.system(size: 18, weight: .heavy, design: .monospaced))
                         .tracking(3.0)
-                        .foregroundStyle(DoomTheme.metal)
+                        .foregroundStyle(Color.white)
 
                     Text(DoomBrand.tagline)
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
 
                     Text(model.versionText)
                         .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(DoomTheme.textTertiary)
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
 
                     Text(DoomBrand.shortDescription)
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomTheme.textSecondary)
+                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
                         .padding(.top, 2)
 
                     Text(DoomBrand.copyright)
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(DoomTheme.steel)
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                 }
 
                 Spacer()
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.25), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 }

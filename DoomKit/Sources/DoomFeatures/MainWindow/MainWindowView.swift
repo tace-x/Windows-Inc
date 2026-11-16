@@ -689,26 +689,16 @@ public struct MainWindowView: View {
     // MARK: - 2. PROVIDERS SECTION
 
     private var providersSection: some View {
-        cardContainer {
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Configured AI Providers")
-                            .font(.headline)
-                            .foregroundStyle(DoomTheme.textPrimary)
-                        Text("Manage API keys, custom endpoints, and active models across all providers.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
-                    }
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            CyberSectionHeader(
+                tag: "// SYS.PROVIDERS",
+                title: "AI PROVIDER CONFIGURATION",
+                subtitle: "Manage API keys, custom endpoints, and active models across all neural providers."
+            )
 
-                    Spacer()
-                }
-
-                // Individual Provider Cards in Priority Order
-                ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
-                    Divider().background(DoomTheme.steel.opacity(0.4))
-                    providerCard(for: provider, priorityRank: index)
-                }
+            // Individual Provider Cards in Priority Order
+            ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
+                providerCard(for: provider, priorityRank: index)
             }
         }
     }
@@ -719,30 +709,30 @@ public struct MainWindowView: View {
         let isActive = (provider == model.activeProviderID)
         let isReplacing = replacingKeyProviders.contains(provider)
 
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             providerHeaderView(provider: provider, state: state, isActive: isActive, priorityRank: priorityRank)
 
             if !state.config.isEnabled {
                 Text("\(provider.displayName) is disabled and will be skipped during request routing.")
                     .font(.footnote)
-                    .foregroundStyle(DoomTheme.textTertiary)
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
             } else {
                 if state.config.consecutiveFailures > 0 || state.config.lastLatencySeconds != nil {
                     HStack(spacing: DoomTheme.Spacing.s) {
                         if state.config.consecutiveFailures > 0 {
                             Text("⚠️ \(state.config.consecutiveFailures) consecutive failure\(state.config.consecutiveFailures == 1 ? "" : "s")")
-                                .font(.caption2)
-                                .foregroundStyle(DoomTheme.warning)
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DoomCyberTheme.standbyAmber)
                         }
                         if let latency = state.config.lastLatencySeconds {
                             Text("Last response: \(String(format: "%.2f", latency))s")
-                                .font(.caption2)
-                                .foregroundStyle(DoomTheme.textTertiary)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(DoomCyberTheme.restrainedSilver)
                         }
                         if let lastErr = state.config.lastErrorCategory {
                             Text("(\(lastErr))")
-                                .font(.caption2)
-                                .foregroundStyle(DoomTheme.textTertiary)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(DoomCyberTheme.mutedSteel)
                                 .lineLimit(1)
                         }
                     }
@@ -755,35 +745,36 @@ public struct MainWindowView: View {
                 providerModelView(provider: provider, state: state)
             }
         }
-        .padding(DoomTheme.Spacing.s)
-        .background(DoomTheme.surface.opacity(0.6))
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+        .padding(DoomTheme.Spacing.m)
+        .holographicCard(
+            cornerRadius: 10,
+            isHovered: false,
+            accentColor: isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.25)
+        )
     }
 
     @ViewBuilder
     private func providerHeaderView(provider: ProviderID, state: ProviderCardState, isActive: Bool, priorityRank: Int) -> some View {
-        HStack(spacing: DoomTheme.Spacing.xs) {
+        HStack(spacing: DoomTheme.Spacing.s) {
             Image(systemName: providerIconName(for: provider))
-                .foregroundStyle(isActive ? DoomTheme.accentText : DoomTheme.textSecondary)
-                .frame(width: 16)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
+                .frame(width: 20)
 
             Text(provider.displayName)
-                .font(.headline)
-                .foregroundStyle(DoomTheme.textPrimary)
+                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.white)
 
-            Text(priorityRankBadgeText(priorityRank))
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(priorityRankBadgeBackground(priorityRank))
-                .foregroundStyle(priorityRankBadgeForeground(priorityRank))
-                .clipShape(Capsule())
+            priorityRankBadge(priorityRank)
 
-            HStack(spacing: 2) {
+            HStack(spacing: 4) {
                 Button(action: { model.moveProviderUp(provider) }) {
                     Image(systemName: "chevron.up")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(priorityRank > 0 ? DoomTheme.textSecondary : DoomTheme.textTertiary.opacity(0.3))
+                        .foregroundStyle(priorityRank > 0 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                        .frame(width: 20, height: 20)
+                        .background(DoomCyberTheme.midnightBlack.opacity(0.6))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
                 .buttonStyle(.plain)
                 .disabled(priorityRank == 0)
@@ -792,23 +783,17 @@ public struct MainWindowView: View {
                 Button(action: { model.moveProviderDown(provider) }) {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(priorityRank < model.providerPriority.count - 1 ? DoomTheme.textSecondary : DoomTheme.textTertiary.opacity(0.3))
+                        .foregroundStyle(priorityRank < model.providerPriority.count - 1 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                        .frame(width: 20, height: 20)
+                        .background(DoomCyberTheme.midnightBlack.opacity(0.6))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
                 .buttonStyle(.plain)
                 .disabled(priorityRank >= model.providerPriority.count - 1)
                 .accessibilityLabel("Move \(provider.displayName) down in priority")
             }
-            .padding(.leading, 4)
 
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(connectionStatusColor(state.connectionStatus))
-                    .frame(width: 6, height: 6)
-                Text(state.connectionStatus.displayName)
-                    .font(.caption2)
-                    .foregroundStyle(connectionStatusTextColor(state.connectionStatus))
-            }
-            .padding(.leading, 4)
+            connectionStatusBadge(for: state.connectionStatus)
 
             Spacer()
 
@@ -819,6 +804,34 @@ public struct MainWindowView: View {
             .toggleStyle(.switch)
             .controlSize(.small)
         }
+    }
+
+    private func priorityRankBadge(_ rank: Int) -> some View {
+        switch rank {
+        case 0:
+            return CyberStatusBadge("1ST CHOICE (PRIMARY)", status: .operational)
+        case 1:
+            return CyberStatusBadge("FALLBACK 1", status: .standby)
+        case 2:
+            return CyberStatusBadge("FALLBACK 2", status: .info)
+        default:
+            return CyberStatusBadge("FALLBACK \(rank)", status: .info)
+        }
+    }
+
+    private func connectionStatusBadge(for status: ProviderConnectionStatus) -> some View {
+        let badgeStatus: CyberBadgeStatus
+        switch status {
+        case .connected:
+            badgeStatus = .operational
+        case .connecting, .rateLimited:
+            badgeStatus = .standby
+        case .serviceUnavailable, .networkUnavailable, .authenticationFailed, .invalidConfiguration, .unknownError:
+            badgeStatus = .error
+        case .notConfigured:
+            badgeStatus = .info
+        }
+        return CyberStatusBadge(status.displayName.uppercased(), status: badgeStatus)
     }
 
     private func priorityRankBadgeText(_ rank: Int) -> String {
@@ -846,74 +859,90 @@ public struct MainWindowView: View {
 
     @ViewBuilder
     private func providerBaseURLView(provider: ProviderID) -> some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xxs) {
-            Text("Base URL")
-                .font(.subheadline)
-                .foregroundStyle(DoomTheme.textSecondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("BASE URL")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundStyle(DoomCyberTheme.mutedSteel)
 
-            HStack {
-                TextField(
-                    ProviderID.freeLLMAPI.defaultBaseURL.absoluteString,
-                    text: $freeLLMAPIBaseURL
+            HStack(spacing: 8) {
+                CyberTextField(
+                    placeholder: ProviderID.freeLLMAPI.defaultBaseURL.absoluteString,
+                    text: $freeLLMAPIBaseURL,
+                    icon: "link"
                 )
-                .textFieldStyle(.roundedBorder)
-                .onSubmit {
-                    model.setCustomBaseURL(freeLLMAPIBaseURL, for: .freeLLMAPI)
-                }
 
-                Button("Save") {
+                CyberButton(title: "SAVE", icon: "checkmark", style: .primary) {
                     model.setCustomBaseURL(freeLLMAPIBaseURL, for: .freeLLMAPI)
                 }
-                .buttonStyle(.bordered)
 
                 if freeLLMAPIBaseURL != ProviderID.freeLLMAPI.defaultBaseURL.absoluteString {
-                    Button("Reset") {
+                    CyberButton(title: "RESET", icon: "arrow.counterclockwise", style: .secondary) {
                         freeLLMAPIBaseURL = ProviderID.freeLLMAPI.defaultBaseURL.absoluteString
                         model.setCustomBaseURL("", for: .freeLLMAPI)
                     }
-                    .buttonStyle(.bordered)
                 }
             }
 
             Text("Default: http://localhost:3001/v1 (compatible with OpenAI-compatible proxies, Ollama, LocalAI)")
-                .font(.footnote)
-                .foregroundStyle(DoomTheme.textTertiary)
+                .font(.system(size: 9.5))
+                .foregroundStyle(DoomCyberTheme.mutedSteel)
         }
     }
 
     @ViewBuilder
     private func providerAPIKeyView(provider: ProviderID, state: ProviderCardState, isReplacing: Bool) -> some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xxs) {
-            Text("API Key")
-                .font(.subheadline)
-                .foregroundStyle(DoomTheme.textSecondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("API CREDENTIAL")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundStyle(DoomCyberTheme.mutedSteel)
 
             if state.hasKey && !isReplacing {
-                HStack {
-                    Text("Saved in Keychain")
-                        .font(.body)
-                        .foregroundStyle(DoomTheme.accentText)
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                        Text("SAVED ENCRYPTED IN KEYCHAIN")
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(DoomCyberTheme.operationalEmerald.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(DoomCyberTheme.operationalEmerald.opacity(0.3), lineWidth: 1)
+                    )
 
                     Spacer()
 
-                    Button(state.isTestingConnection ? "Testing…" : "Test Connection") {
+                    CyberButton(
+                        title: state.isTestingConnection ? "TESTING…" : "TEST CONNECTION",
+                        icon: "waveform.path.ecg",
+                        style: .secondary
+                    ) {
                         Task {
                             await model.testConnection(for: provider)
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(state.isTestingConnection)
 
-                    Button("Replace…") {
+                    CyberButton(
+                        title: "REPLACE…",
+                        icon: "key.fill",
+                        style: .secondary
+                    ) {
                         replacingKeyProviders.insert(provider)
                     }
-                    .buttonStyle(.bordered)
 
-                    Button("Remove") {
+                    CyberButton(
+                        title: "REMOVE",
+                        icon: "trash",
+                        style: .destructive
+                    ) {
                         providerToRemoveKey = provider
                         model.isRemoveKeyAlertPresented = true
                     }
-                    .buttonStyle(.bordered)
                 }
 
                 if state.isTestingConnection {
@@ -921,26 +950,31 @@ public struct MainWindowView: View {
                         ProgressView()
                             .scaleEffect(0.7)
                         Text("Verifying connection to \(provider.displayName)…")
-                            .font(.caption)
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.electricCyan)
                     }
                 } else if let result = state.statusMessage {
                     Text(result)
-                        .font(.caption)
-                        .foregroundStyle(state.connectionStatus.isConnected ? DoomTheme.accentText : DoomTheme.error)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(state.connectionStatus.isConnected ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.errorCrimson)
                 }
             } else {
-                HStack {
-                    SecureField(
-                        provider == .freeLLMAPI ? "API Key (optional for local gateway)" : "Paste your \(provider.displayName) API key",
+                HStack(spacing: 8) {
+                    CyberTextField(
+                        placeholder: provider == .freeLLMAPI ? "API Key (optional for local gateway)" : "Paste your \(provider.displayName) API key",
                         text: Binding(
                             get: { keyInputs[provider] ?? "" },
                             set: { keyInputs[provider] = $0 }
-                        )
+                        ),
+                        isSecure: true,
+                        icon: "key.fill"
                     )
-                    .textFieldStyle(.roundedBorder)
 
-                    Button("Save") {
+                    CyberButton(
+                        title: "SAVE KEY",
+                        icon: "lock.fill",
+                        style: .primary
+                    ) {
                         let key = keyInputs[provider] ?? ""
                         Task {
                             await model.saveAPIKey(key, for: provider)
@@ -948,23 +982,23 @@ public struct MainWindowView: View {
                             keyInputs[provider] = ""
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(DoomTheme.accent)
-                    .disabled(model.isSavingKey)
 
                     if isReplacing {
-                        Button("Cancel") {
+                        CyberButton(
+                            title: "CANCEL",
+                            icon: "xmark",
+                            style: .secondary
+                        ) {
                             replacingKeyProviders.remove(provider)
                             keyInputs[provider] = ""
                         }
-                        .buttonStyle(.bordered)
                     }
                 }
 
                 if let error = state.statusMessage {
                     Text(error)
-                        .font(.caption)
-                        .foregroundStyle(DoomTheme.error)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.errorCrimson)
                 }
             }
         }
@@ -972,11 +1006,11 @@ public struct MainWindowView: View {
 
     @ViewBuilder
     private func providerModelView(provider: ProviderID, state: ProviderCardState) -> some View {
-        VStack(alignment: .leading, spacing: DoomTheme.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Model Selection")
-                    .font(.subheadline)
-                    .foregroundStyle(DoomTheme.textSecondary)
+                Text("MODEL SELECTION")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
 
                 Spacer()
 
@@ -984,14 +1018,15 @@ public struct MainWindowView: View {
                     ProgressView()
                         .scaleEffect(0.6)
                 } else {
-                    Button("Refresh Models") {
+                    CyberButton(
+                        title: "REFRESH MODELS",
+                        icon: "arrow.clockwise",
+                        style: .secondary
+                    ) {
                         Task {
                             await model.fetchModels(for: provider)
                         }
                     }
-                    .buttonStyle(.plain)
-                    .font(.caption2)
-                    .foregroundStyle(DoomTheme.accentText)
                 }
             }
 
@@ -1008,7 +1043,7 @@ public struct MainWindowView: View {
             } else {
                 Text("Selected: \(state.config.selectedModel)")
                     .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(Color.white)
             }
         }
     }
@@ -1017,59 +1052,51 @@ public struct MainWindowView: View {
 
     private var modelLibrarySection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-            cardContainer {
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                    Text("Model Catalogue & Capabilities")
-                        .font(.headline)
-                        .foregroundStyle(DoomTheme.textPrimary)
+            CyberSectionHeader(
+                tag: "// SYS.MODELS",
+                title: "NEURAL MODEL CATALOGUE",
+                subtitle: "Browse models across Gemini, Groq, and FreeLLMAPI. Inspect context windows, capabilities, and active selections."
+            )
 
-                    Text("Browse models across Gemini, Groq, and FreeLLMAPI. Inspect context windows, capabilities, and select active models.")
-                        .font(.footnote)
-                        .foregroundStyle(DoomTheme.textTertiary)
+            // Search & Filters Card
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                HStack(spacing: DoomTheme.Spacing.m) {
+                    CyberTextField(
+                        placeholder: "Search models by name or identifier...",
+                        text: $model.modelSearchText,
+                        icon: "magnifyingglass"
+                    )
 
-                    // Search & Filters
-                    HStack(spacing: DoomTheme.Spacing.s) {
-                        HStack {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundStyle(DoomTheme.textTertiary)
-                            TextField("Search models by name or identifier...", text: $model.modelSearchText)
-                                .textFieldStyle(.plain)
+                    // Provider Filter Segment
+                    Picker("Provider", selection: $model.modelProviderFilter) {
+                        Text("All").tag(ProviderID?.none)
+                        ForEach(ProviderID.allCases, id: \.self) { p in
+                            Text(p.displayName).tag(ProviderID?.some(p))
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(DoomTheme.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-
-                        // Provider Filter Segment
-                        Picker("Provider", selection: $model.modelProviderFilter) {
-                            Text("All").tag(ProviderID?.none)
-                            ForEach(ProviderID.allCases, id: \.self) { p in
-                                Text(p.displayName).tag(ProviderID?.some(p))
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 260)
                     }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 280)
                 }
             }
+            .padding(DoomTheme.Spacing.m)
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
 
             // Models List
             let models = model.filteredModels
             if models.isEmpty {
-                cardContainer {
-                    VStack(spacing: DoomTheme.Spacing.s) {
-                        Image(systemName: "cpu")
-                            .font(.system(size: 28))
-                            .foregroundStyle(DoomTheme.steel)
-                        Text(model.modelSearchText.isEmpty ? "No models loaded yet. Open Providers tab to refresh models." : "No models match your search.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, DoomTheme.Spacing.l)
+                VStack(spacing: DoomTheme.Spacing.s) {
+                    Image(systemName: "cpu")
+                        .font(.system(size: 28))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    Text(model.modelSearchText.isEmpty ? "No models loaded yet. Open Providers tab to refresh models." : "No models match your search.")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DoomTheme.Spacing.l)
+                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.mutedSteel.opacity(0.3))
             } else {
-                VStack(spacing: DoomTheme.Spacing.xs) {
+                VStack(spacing: DoomTheme.Spacing.s) {
                     ForEach(models, id: \.model.id) { item in
                         modelRowView(providerID: item.providerID, modelItem: item.model)
                     }
@@ -1082,265 +1109,269 @@ public struct MainWindowView: View {
     private func modelRowView(providerID: ProviderID, modelItem: ProviderModel) -> some View {
         let isSelected = (model.providerStates[providerID]?.config.selectedModel == modelItem.id)
 
-        cardContainer {
-            HStack(spacing: DoomTheme.Spacing.m) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 8) {
-                        Text(modelItem.displayName)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(DoomTheme.textPrimary)
+        HStack(spacing: DoomTheme.Spacing.m) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(modelItem.displayName)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color.white)
 
-                        Text(providerID.displayName)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(DoomTheme.control)
-                            .foregroundStyle(DoomTheme.textSecondary)
-                            .clipShape(Capsule())
+                    Text(providerID.displayName)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(DoomCyberTheme.elevatedGraphite)
+                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(DoomCyberTheme.electricCyan.opacity(0.2), lineWidth: 1))
 
-                        if isSelected {
-                            Text("ACTIVE")
-                                .font(.system(size: 9, weight: .bold))
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(DoomTheme.accent.opacity(0.2))
-                                .foregroundStyle(DoomTheme.accentText)
-                                .clipShape(Capsule())
-                        }
+                    if isSelected {
+                        CyberStatusBadge("ACTIVE PRIMARY", status: .operational)
                     }
-
-                    Text(modelItem.id)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(DoomTheme.textTertiary)
-
-                    // Capabilities tags
-                    HStack(spacing: 4) {
-                        if let ctx = modelItem.contextWindow {
-                            let kTokens = ctx >= 1000 ? "\(ctx / 1000)k" : "\(ctx)"
-                            capabilityTag("Context: \(kTokens)", color: DoomTheme.steel)
-                        }
-                        if let caps = modelItem.capabilities {
-                            ForEach(caps, id: \.self) { cap in
-                                capabilityTag(cap, color: DoomTheme.accent.opacity(0.7))
-                            }
-                        }
-                    }
-                    .padding(.top, 2)
                 }
 
-                Spacer()
+                Text(modelItem.id)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
 
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(DoomTheme.accentText)
-                } else {
-                    Button("Select") {
-                        model.selectModel(modelItem.id, for: providerID)
+                // Capabilities tags
+                HStack(spacing: 6) {
+                    if let ctx = modelItem.contextWindow {
+                        let kTokens = ctx >= 1000 ? "\(ctx / 1000)k" : "\(ctx)"
+                        cyberCapabilityTag("Context: \(kTokens)", color: DoomCyberTheme.mutedSteel)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    if let caps = modelItem.capabilities {
+                        ForEach(caps, id: \.self) { cap in
+                            cyberCapabilityTag(cap, color: DoomCyberTheme.electricCyan)
+                        }
+                    }
+                }
+                .padding(.top, 2)
+            }
+
+            Spacer()
+
+            if isSelected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                    .shadow(color: DoomCyberTheme.operationalEmerald.opacity(0.6), radius: 6)
+            } else {
+                CyberButton(title: "SELECT MODEL", icon: "checkmark", style: .secondary) {
+                    model.selectModel(modelItem.id, for: providerID)
                 }
             }
         }
+        .padding(DoomTheme.Spacing.m)
+        .holographicCard(
+            cornerRadius: 8,
+            isHovered: false,
+            accentColor: isSelected ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.2)
+        )
     }
 
-    private func capabilityTag(_ text: String, color: Color) -> some View {
+    private func cyberCapabilityTag(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .medium))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(color.opacity(0.2))
-            .foregroundStyle(DoomTheme.textSecondary)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.12))
+            .foregroundStyle(color)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(color.opacity(0.35), lineWidth: 0.8)
+            )
     }
 
-    // MARK: - 4. ROUTING SECTION
+    // MARK: - 4. ROUTING / AUTOMATION SECTION
 
     private var routingSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            CyberSectionHeader(
+                tag: "// SYS.AUTOMATION",
+                title: "FAILOVER ENGINE & ROUTING",
+                subtitle: "Define priority chain and automatic fallback behavior. Requests cascade down sequence on failures."
+            )
+
             // Priority Reordering & Failover Engine Settings
-            cardContainer {
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Provider Priority & Failover Chain")
-                                .font(.headline)
-                                .foregroundStyle(DoomTheme.textPrimary)
-                            Text("Requests always start at your 1st Choice provider and automatically fall back down the sequence on errors.")
-                                .font(.footnote)
-                                .foregroundStyle(DoomTheme.textTertiary)
-                        }
-                        Spacer()
-
-                        Toggle("Failover", isOn: Binding(
-                            get: { model.isFailoverEnabled },
-                            set: { model.setFailoverEnabled($0) }
-                        ))
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("AUTOMATIC FAILOVER CASCADE")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.white)
+                        Text("Requests always start at your 1st Choice provider and automatically fall back down the sequence on errors.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
+                    Spacer()
 
-                    Divider().background(DoomTheme.steel.opacity(0.3))
+                    Toggle("Failover", isOn: Binding(
+                        get: { model.isFailoverEnabled },
+                        set: { model.setFailoverEnabled($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
 
-                    // Reorder List
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+
+                // Reorder List
+                VStack(spacing: DoomTheme.Spacing.s) {
+                    ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
+                        let isPrimary = (index == 0)
+                        let isEnabled = model.providerStates[provider]?.config.isEnabled ?? false
+
+                        HStack(spacing: DoomTheme.Spacing.m) {
+                            Text("\(index + 1)")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(isPrimary ? Color.black : Color.white)
+                                .frame(width: 22, height: 22)
+                                .background(isPrimary ? DoomCyberTheme.electricCyan : DoomCyberTheme.darkGraphite)
+                                .clipShape(Circle())
+                                .overlay(Circle().stroke(DoomCyberTheme.electricCyan.opacity(0.6), lineWidth: 1))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 8) {
+                                    Text(provider.displayName)
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(Color.white)
+
+                                    priorityRankBadge(index)
+                                }
+
+                                let modelName = model.providerStates[provider]?.config.selectedModel ?? "Default"
+                                Text("Model: \(modelName)")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            }
+
+                            Spacer()
+
+                            HStack(spacing: 4) {
+                                Button(action: { model.moveProviderUp(provider) }) {
+                                    Image(systemName: "arrow.up")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(index > 0 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                                        .frame(width: 22, height: 22)
+                                        .background(DoomCyberTheme.midnightBlack)
+                                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(index == 0)
+
+                                Button(action: { model.moveProviderDown(provider) }) {
+                                    Image(systemName: "arrow.down")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(index < model.providerPriority.count - 1 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                                        .frame(width: 22, height: 22)
+                                        .background(DoomCyberTheme.midnightBlack)
+                                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(index >= model.providerPriority.count - 1)
+                            }
+
+                            Toggle("", isOn: Binding(
+                                get: { isEnabled },
+                                set: { model.setProviderEnabled($0, for: provider) }
+                            ))
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+            .padding(DoomTheme.Spacing.m)
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+
+            // Real Execution History
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+                HStack {
+                    CyberSectionHeader(
+                        tag: "// TELEMETRY.LOG",
+                        title: "ROUTING EXECUTION HISTORY",
+                        subtitle: "Recent failover events and query dispatch records."
+                    )
+
+                    Spacer()
+
+                    CyberButton(title: "REFRESH", icon: "arrow.clockwise", style: .secondary) {
+                        Task { await model.refreshAnalytics() }
+                    }
+                }
+
+                if model.recentRoutingEvents.isEmpty {
+                    Text("No routing events recorded yet. Requests made via the global shortcut will be logged here.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .padding(.vertical, DoomTheme.Spacing.s)
+                } else {
                     VStack(spacing: DoomTheme.Spacing.xs) {
-                        ForEach(Array(model.providerPriority.enumerated()), id: \.element) { index, provider in
-                            let isPrimary = (index == 0)
-                            let isEnabled = model.providerStates[provider]?.config.isEnabled ?? false
-
+                        ForEach(model.recentRoutingEvents.prefix(15)) { event in
                             HStack(spacing: DoomTheme.Spacing.s) {
-                                Text("\(index + 1)")
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(isPrimary ? DoomTheme.primaryButtonText : DoomTheme.textPrimary)
-                                    .frame(width: 20, height: 20)
-                                    .background(isPrimary ? DoomTheme.accent : DoomTheme.control)
-                                    .clipShape(Circle())
+                                Image(systemName: event.isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundStyle(event.isSuccess ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.errorCrimson)
+                                    .font(.system(size: 12))
 
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text(provider.displayName)
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(DoomTheme.textPrimary)
+                                        if let winner = event.winningProvider {
+                                            Text(winner.displayName)
+                                                .font(.system(size: 12, weight: .bold))
+                                                .foregroundStyle(Color.white)
+                                        } else {
+                                            Text("All Providers Failed")
+                                                .font(.system(size: 12, weight: .bold))
+                                                .foregroundStyle(DoomCyberTheme.errorCrimson)
+                                        }
 
-                                        Text(priorityRankBadgeText(index))
-                                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                            .padding(.horizontal, 4)
-                                            .padding(.vertical, 1)
-                                            .background(priorityRankBadgeBackground(index))
-                                            .foregroundStyle(priorityRankBadgeForeground(index))
-                                            .clipShape(Capsule())
+                                        if event.didFailover {
+                                            CyberStatusBadge("FAILOVER", status: .standby)
+                                        }
                                     }
 
-                                    let modelName = model.providerStates[provider]?.config.selectedModel ?? "Default"
-                                    Text("Model: \(modelName)")
-                                        .font(.caption2)
-                                        .foregroundStyle(DoomTheme.textTertiary)
+                                    let attempts = event.attemptedProviders.map(\.displayName).joined(separator: " → ")
+                                    Text("Attempted: \(attempts)")
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                                 }
 
                                 Spacer()
 
-                                HStack(spacing: 4) {
-                                    Button(action: { model.moveProviderUp(provider) }) {
-                                        Image(systemName: "arrow.up")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .padding(6)
-                                            .background(DoomTheme.control)
-                                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(index == 0)
+                                Text("\(String(format: "%.2f", event.durationSeconds))s")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
 
-                                    Button(action: { model.moveProviderDown(provider) }) {
-                                        Image(systemName: "arrow.down")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .padding(6)
-                                            .background(DoomTheme.control)
-                                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(index >= model.providerPriority.count - 1)
-                                }
-
-                                Toggle("", isOn: Binding(
-                                    get: { isEnabled },
-                                    set: { model.setProviderEnabled($0, for: provider) }
-                                ))
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
+                                let formatter = DateFormatter()
+                                let _ = formatter.timeStyle = .medium
+                                Text(formatter.string(from: event.timestamp))
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(DoomCyberTheme.mutedSteel)
                             }
                             .padding(.vertical, 4)
+                            Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
                         }
                     }
                 }
             }
-
-            // Real Execution History
-            cardContainer {
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                    HStack {
-                        Text("RECENT ROUTING EXECUTION HISTORY")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textTertiary)
-
-                        Spacer()
-
-                        Button("Refresh") {
-                            Task { await model.refreshAnalytics() }
-                        }
-                        .buttonStyle(.plain)
-                        .font(.caption2)
-                        .foregroundStyle(DoomTheme.accentText)
-                    }
-
-                    if model.recentRoutingEvents.isEmpty {
-                        Text("No routing events recorded yet. Requests made via the global shortcut will be logged here.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
-                            .padding(.vertical, DoomTheme.Spacing.s)
-                    } else {
-                        VStack(spacing: DoomTheme.Spacing.xs) {
-                            ForEach(model.recentRoutingEvents.prefix(15)) { event in
-                                HStack(spacing: DoomTheme.Spacing.s) {
-                                    // Status icon
-                                    Image(systemName: event.isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                        .foregroundStyle(event.isSuccess ? DoomTheme.accentText : DoomTheme.error)
-                                        .font(.system(size: 12))
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 6) {
-                                            if let winner = event.winningProvider {
-                                                Text(winner.displayName)
-                                                    .font(.system(size: 12, weight: .semibold))
-                                                    .foregroundStyle(DoomTheme.textPrimary)
-                                            } else {
-                                                Text("All Providers Failed")
-                                                    .font(.system(size: 12, weight: .semibold))
-                                                    .foregroundStyle(DoomTheme.error)
-                                            }
-
-                                            if event.didFailover {
-                                                Text("FAILOVER")
-                                                    .font(.system(size: 9, weight: .bold))
-                                                    .padding(.horizontal, 4)
-                                                    .padding(.vertical, 1)
-                                                    .background(DoomTheme.warning.opacity(0.2))
-                                                    .foregroundStyle(DoomTheme.warning)
-                                                    .clipShape(Capsule())
-                                            }
-                                        }
-
-                                        let attempts = event.attemptedProviders.map(\.displayName).joined(separator: " → ")
-                                        Text("Attempted: \(attempts)")
-                                            .font(.system(.caption2, design: .monospaced))
-                                            .foregroundStyle(DoomTheme.textTertiary)
-                                    }
-
-                                    Spacer()
-
-                                    Text("\(String(format: "%.2f", event.durationSeconds))s")
-                                        .font(.system(.caption2, design: .monospaced))
-                                        .foregroundStyle(DoomTheme.textSecondary)
-
-                                    let formatter = DateFormatter()
-                                    let _ = formatter.timeStyle = .medium
-                                    Text(formatter.string(from: event.timestamp))
-                                        .font(.system(.caption2, design: .monospaced))
-                                        .foregroundStyle(DoomTheme.textTertiary)
-                                }
-                                .padding(.vertical, 3)
-                                Divider().background(DoomTheme.steel.opacity(0.2))
-                            }
-                        }
-                    }
-                }
-            }
+            .padding(DoomTheme.Spacing.m)
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
         }
     }
 
-    // MARK: - 5. PERFORMANCE SECTION
+    // MARK: - 5. PERFORMANCE / MEMORY SECTION
 
     private var performanceSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            CyberSectionHeader(
+                tag: "// SYS.MEMORY",
+                title: "TELEMETRY METRICS & CACHE",
+                subtitle: "Real-time query latency, request throughput, and execution cache telemetry."
+            )
+
             // Time Filter Bar & Clear Button
             HStack {
                 Picker("Time Window", selection: Binding(
@@ -1358,135 +1389,141 @@ public struct MainWindowView: View {
 
                 Spacer()
 
-                Button(role: .destructive, action: {
+                CyberButton(title: "CLEAR ANALYTICS", icon: "trash", style: .destructive) {
                     model.isClearAnalyticsDialogPresented = true
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "trash")
-                        Text("Clear Analytics")
-                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
 
             // Stat Cards Grid
             let summary = model.analyticsSummary ?? AnalyticsSummary.compute(from: [], filter: model.analyticsTimeFilter)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: DoomTheme.Spacing.m) {
-                kpiMetricCard(
-                    title: "Total Requests",
+                HolographicKpiCard(
+                    title: "TOTAL REQUESTS",
                     value: "\(summary.totalRequests)",
+                    subtitle: "Processed across all providers",
                     icon: "arrow.up.arrow.down",
-                    color: DoomTheme.textPrimary
+                    accentColor: DoomCyberTheme.electricCyan
                 )
 
                 let successText = summary.successRate.map { "\(String(format: "%.1f", $0 * 100))%" } ?? "N/A"
-                kpiMetricCard(
-                    title: "Success Rate",
+                HolographicKpiCard(
+                    title: "SUCCESS RATE",
                     value: successText,
+                    subtitle: "Completed without terminal error",
                     icon: "checkmark.circle",
-                    color: summary.successRate != nil ? DoomTheme.accentText : DoomTheme.textTertiary
+                    accentColor: summary.successRate != nil ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.mutedSteel
                 )
 
                 let latencyText = summary.averageLatencySeconds.map { "\(String(format: "%.2f", $0))s" } ?? "—"
-                kpiMetricCard(
-                    title: "Average Latency",
+                HolographicKpiCard(
+                    title: "AVERAGE LATENCY",
                     value: latencyText,
+                    subtitle: "Mean end-to-end response time",
                     icon: "clock",
-                    color: DoomTheme.textPrimary
+                    accentColor: DoomCyberTheme.icyBlue
                 )
 
                 let ttftText = summary.averageTimeToFirstTokenSeconds.map { "\(String(format: "%.2f", $0))s" } ?? "—"
-                kpiMetricCard(
-                    title: "Avg Time-to-First-Token",
+                HolographicKpiCard(
+                    title: "AVG TIME-TO-FIRST-TOKEN",
                     value: ttftText,
+                    subtitle: "Initial streaming packet arrival",
                     icon: "bolt.horizontal",
-                    color: DoomTheme.textPrimary
+                    accentColor: DoomCyberTheme.electricCyan
                 )
 
                 let tokensText = summary.totalTokensUsed.map { "\($0)" } ?? "—"
-                kpiMetricCard(
-                    title: "Total Tokens Recorded",
+                HolographicKpiCard(
+                    title: "TOTAL TOKENS",
                     value: tokensText,
+                    subtitle: "Combined input and output count",
                     icon: "number",
-                    color: DoomTheme.textPrimary
+                    accentColor: DoomCyberTheme.restrainedSilver
                 )
 
                 let failoverText = summary.failoverRate.map { "\(String(format: "%.1f", $0 * 100))%" } ?? "0%"
-                kpiMetricCard(
-                    title: "Failover Rate",
+                HolographicKpiCard(
+                    title: "FAILOVER RATE",
                     value: failoverText,
+                    subtitle: "Requests saved by fallback engine",
                     icon: "arrow.triangle.branch",
-                    color: summary.failoverCount > 0 ? DoomTheme.warning : DoomTheme.textSecondary
+                    accentColor: summary.failoverCount > 0 ? DoomCyberTheme.standbyAmber : DoomCyberTheme.operationalEmerald
                 )
             }
 
             // Provider Traffic Distribution
-            cardContainer {
-                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                    Text("TRAFFIC DISTRIBUTION BY PROVIDER")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomTheme.textTertiary)
+            VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                Text("TRAFFIC DISTRIBUTION BY PROVIDER")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
 
-                    if summary.totalRequests == 0 {
-                        Text("No telemetry data for the selected time window.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
-                    } else {
-                        VStack(spacing: DoomTheme.Spacing.s) {
-                            ForEach(ProviderID.allCases, id: \.self) { p in
-                                let count = summary.providerDistribution[p] ?? 0
-                                let pct = summary.totalRequests > 0 ? (Double(count) / Double(summary.totalRequests)) : 0.0
+                if summary.totalRequests == 0 {
+                    Text("No telemetry data for the selected time window.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                } else {
+                    VStack(spacing: DoomTheme.Spacing.s) {
+                        ForEach(ProviderID.allCases, id: \.self) { p in
+                            let count = summary.providerDistribution[p] ?? 0
+                            let pct = summary.totalRequests > 0 ? (Double(count) / Double(summary.totalRequests)) : 0.0
 
-                                HStack(spacing: DoomTheme.Spacing.s) {
-                                    Text(p.displayName)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(DoomTheme.textPrimary)
-                                        .frame(width: 100, alignment: .leading)
+                            HStack(spacing: DoomTheme.Spacing.s) {
+                                Text(p.displayName)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 110, alignment: .leading)
 
-                                    GeometryReader { geo in
-                                        ZStack(alignment: .leading) {
-                                            RoundedRectangle(cornerRadius: 3)
-                                                .fill(DoomTheme.control)
-                                                .frame(height: 8)
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        RoundedRectangle(cornerRadius: 3)
+                                            .fill(DoomCyberTheme.midnightBlack)
+                                            .frame(height: 8)
 
-                                            RoundedRectangle(cornerRadius: 3)
-                                                .fill(DoomTheme.accent)
-                                                .frame(width: max(0, geo.size.width * CGFloat(pct)), height: 8)
-                                        }
+                                        RoundedRectangle(cornerRadius: 3)
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [DoomCyberTheme.electricCyan, DoomCyberTheme.icyBlue],
+                                                    startPoint: .leading,
+                                                    endPoint: .trailing
+                                                )
+                                            )
+                                            .frame(width: max(0, geo.size.width * CGFloat(pct)), height: 8)
+                                            .shadow(color: DoomCyberTheme.electricCyan.opacity(0.4), radius: 4)
                                     }
-                                    .frame(height: 8)
-
-                                    Text("\(count) (\(Int(pct * 100))%)")
-                                        .font(.system(.caption2, design: .monospaced))
-                                        .foregroundStyle(DoomTheme.textSecondary)
-                                        .frame(width: 80, alignment: .trailing)
                                 }
+                                .frame(height: 8)
+
+                                Text("\(count) (\(Int(pct * 100))%)")
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                                    .frame(width: 85, alignment: .trailing)
                             }
                         }
                     }
                 }
             }
+            .padding(DoomTheme.Spacing.m)
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
 
             // Privacy Assurance Card
-            cardContainer {
-                HStack(spacing: DoomTheme.Spacing.s) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(DoomTheme.accentText)
+            HStack(spacing: DoomTheme.Spacing.m) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(DoomCyberTheme.operationalEmerald)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("STRICT OPERATIONAL PRIVACY GUARANTEE")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textPrimary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("STRICT OPERATIONAL PRIVACY GUARANTEE")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.white)
 
-                        Text("DOOM records strictly operational timestamps, provider IDs, latencies, and token counts. User query text, generated answers, conversation context, window metadata, and API keys are NEVER logged or saved.")
-                            .font(.caption2)
-                            .foregroundStyle(DoomTheme.textTertiary)
-                    }
+                    Text("DOOM records strictly operational timestamps, provider IDs, latencies, and token counts. User query text, generated answers, conversation context, window metadata, and API keys are NEVER logged or saved.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                 }
             }
+            .padding(DoomTheme.Spacing.m)
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.operationalEmerald.opacity(0.3))
         }
     }
 
@@ -1515,176 +1552,159 @@ public struct MainWindowView: View {
 
     private var diagnosticsSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-            // Actions Row
             HStack {
-                Text("System Diagnostics & Health Check")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                CyberSectionHeader(
+                    tag: "// SYS.DIAGNOSTICS",
+                    title: "SYSTEM INTEGRITY MONITOR",
+                    subtitle: "Live health checks for Keychain, network, and provider availability."
+                )
 
                 Spacer()
 
-                Button(action: {
+                CyberButton(
+                    title: model.isRunningDiagnostics ? "RUNNING..." : "RUN DIAGNOSTICS",
+                    icon: "waveform.path.ecg",
+                    style: .primary
+                ) {
                     Task { await model.runDiagnostics() }
-                }) {
-                    HStack(spacing: 4) {
-                        if model.isRunningDiagnostics {
-                            ProgressView()
-                                .scaleEffect(0.6)
-                        } else {
-                            Image(systemName: "stethoscope")
-                        }
-                        Text("Run Diagnostics")
-                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(DoomTheme.accent)
-                .disabled(model.isRunningDiagnostics)
 
-                Button(action: {
+                CyberButton(
+                    title: "EXPORT REDACTED REPORT",
+                    icon: "square.and.arrow.up",
+                    style: .secondary
+                ) {
                     model.prepareExportDiagnostics()
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "square.and.arrow.up")
-                        Text("Export Redacted Report")
-                    }
                 }
-                .buttonStyle(.bordered)
             }
 
             // Diagnostics Overview Card
             if let report = model.diagnosticsReport {
-                cardContainer {
-                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                        Text("ENVIRONMENT & RUNTIME")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textTertiary)
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                    Text("ENVIRONMENT & RUNTIME")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                        HStack(spacing: DoomTheme.Spacing.l) {
-                            diagnosticsLine(label: "DOOM Version", value: "\(report.appVersion) (Build \(report.appBuild))")
-                            diagnosticsLine(label: "macOS", value: report.operatingSystemVersion)
-                            diagnosticsLine(label: "Bundle ID", value: report.bundleIdentifier)
-                        }
+                    HStack(spacing: DoomTheme.Spacing.l) {
+                        diagnosticsLine(label: "DOOM Version", value: "\(report.appVersion) (Build \(report.appBuild))")
+                        diagnosticsLine(label: "macOS", value: report.operatingSystemVersion)
+                        diagnosticsLine(label: "Bundle ID", value: report.bundleIdentifier)
+                    }
 
-                        Divider().background(DoomTheme.steel.opacity(0.3))
+                    Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
-                        Text("ROUTING ENGINE")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textTertiary)
+                    Text("ROUTING ENGINE")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                        HStack(spacing: DoomTheme.Spacing.l) {
-                            diagnosticsLine(label: "Primary Provider", value: report.activeProvider.displayName)
-                            diagnosticsLine(label: "Failover Engine", value: report.isFailoverEnabled ? "ENABLED" : "DISABLED")
-                            diagnosticsLine(label: "Total Tracked", value: "\(report.totalRequestsTracked)")
-                        }
+                    HStack(spacing: DoomTheme.Spacing.l) {
+                        diagnosticsLine(label: "Primary Provider", value: report.activeProvider.displayName)
+                        diagnosticsLine(label: "Failover Engine", value: report.isFailoverEnabled ? "ENABLED" : "DISABLED")
+                        diagnosticsLine(label: "Total Tracked", value: "\(report.totalRequestsTracked)")
                     }
                 }
+                .padding(DoomTheme.Spacing.m)
+                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
 
                 // Recent Issues Card
-                cardContainer {
-                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                        Text("DIAGNOSTIC ISSUES LOG")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textTertiary)
+                VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
+                    Text("DIAGNOSTIC ISSUES LOG")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                        if report.recentIssues.isEmpty {
-                            HStack(spacing: 6) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(DoomTheme.accentText)
-                                Text("All provider endpoints and routing mechanisms healthy. Zero active failure states.")
-                                    .font(.footnote)
-                                    .foregroundStyle(DoomTheme.textSecondary)
-                            }
-                        } else {
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(report.recentIssues, id: \.self) { issue in
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "exclamationmark.triangle.fill")
-                                            .foregroundStyle(DoomTheme.warning)
-                                        Text(issue)
-                                            .font(.system(.caption, design: .monospaced))
-                                            .foregroundStyle(DoomTheme.textPrimary)
-                                    }
+                    if report.recentIssues.isEmpty {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                            Text("All provider endpoints and routing mechanisms healthy. Zero active failure states.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(report.recentIssues, id: \.self) { issue in
+                                HStack(spacing: 8) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(DoomCyberTheme.standbyAmber)
+                                    Text(issue)
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .foregroundStyle(Color.white)
                                 }
                             }
                         }
                     }
                 }
+                .padding(DoomTheme.Spacing.m)
+                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: report.recentIssues.isEmpty ? DoomCyberTheme.operationalEmerald.opacity(0.4) : DoomCyberTheme.standbyAmber)
             } else {
-                cardContainer {
-                    VStack(spacing: DoomTheme.Spacing.s) {
-                        Image(systemName: "stethoscope")
-                            .font(.system(size: 28))
-                            .foregroundStyle(DoomTheme.steel)
-                        Text("Click \"Run Diagnostics\" above to test all provider endpoints and verify system integrity.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, DoomTheme.Spacing.l)
+                VStack(spacing: DoomTheme.Spacing.s) {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.system(size: 28))
+                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                    Text("Click \"RUN DIAGNOSTICS\" above to test all provider endpoints and verify system integrity.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DoomTheme.Spacing.l)
+                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.3))
             }
         }
     }
 
     private func diagnosticsLine(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(DoomTheme.textTertiary)
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(DoomCyberTheme.mutedSteel)
             Text(value)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(DoomTheme.textPrimary)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color.white)
         }
     }
 
     private var diagnosticsExportSheet: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             HStack {
-                Text("Redacted Diagnostics Report")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                CyberSectionHeader(
+                    tag: "// SEC.REPORT",
+                    title: "REDACTED DIAGNOSTICS REPORT",
+                    subtitle: "Zero prompts, answers, or credentials included. Safe for technical support and audits."
+                )
 
                 Spacer()
 
-                Button("Close") {
+                CyberButton(title: "CLOSE", icon: "xmark", style: .secondary) {
                     model.isExportDiagnosticsSheetPresented = false
                 }
-                .buttonStyle(.bordered)
             }
-
-            Text("This report is 100% sanitized. It contains system health metrics, component reachability, and configuration states. Zero prompts, answers, or credentials are included.")
-                .font(.footnote)
-                .foregroundStyle(DoomTheme.textTertiary)
 
             ScrollView {
                 Text(model.exportedReportText)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(DoomTheme.Spacing.s)
-                    .background(DoomTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                    .padding(DoomTheme.Spacing.m)
+                    .background(DoomCyberTheme.midnightBlack)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(DoomCyberTheme.electricCyan.opacity(0.3), lineWidth: 1)
+                    )
             }
             .frame(minHeight: 280)
 
             HStack {
                 Spacer()
-                Button(action: {
+                CyberButton(title: "COPY REPORT TO CLIPBOARD", icon: "doc.on.doc", style: .primary) {
                     onCopyReport?(model.exportedReportText)
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "doc.on.doc")
-                        Text("Copy Report to Clipboard")
-                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(DoomTheme.accent)
             }
         }
         .padding(DoomTheme.Spacing.l)
         .frame(minWidth: 540, minHeight: 440)
-        .background(DoomTheme.surfaceHigh)
+        .background(DoomCyberTheme.darkGraphite)
     }
 
     // MARK: - 7. SYSTEM SETTINGS & PRIVACY (Collapsible)
@@ -1909,12 +1929,7 @@ public struct MainWindowView: View {
         }
         .padding(DoomTheme.Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DoomTheme.surfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-        )
+        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 
     private func providerIconName(for provider: ProviderID) -> String {
@@ -1952,18 +1967,23 @@ public struct MainWindowView: View {
 
     private var geminiWebSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            CyberSectionHeader(
+                tag: "// SYS.GEMINI",
+                title: "GEMINI WEB EMBEDDED ENGINE",
+                subtitle: "Genuine Google Gemini Web Application embedded directly inside DOOM's floating response panel using isolated Apple WebKit."
+            )
+
             // Header card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("GEMINI WEB EMBEDDED ENGINE")
+                        Text("EMBEDDED BROWSER ENGINE")
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .tracking(2.0)
-                            .foregroundStyle(DoomTheme.accentText)
+                            .foregroundStyle(Color.white)
 
-                        Text("Genuine Google Gemini Web Application")
-                            .font(.title3.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Switch anytime using the DOOM | GEMINI segmented mode switcher in the panel header.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
 
                     Spacer()
@@ -1975,153 +1995,124 @@ public struct MainWindowView: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                 }
-
-                Text("Embedded directly inside DOOM's floating response panel using isolated Apple WebKit. Switch anytime using the DOOM | GEMINI segmented mode switcher in the panel header.")
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textSecondary)
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
 
             // Security & Specifications Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                Text("Security & Privacy Architecture")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("SECURITY & PRIVACY ARCHITECTURE")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
                 VStack(spacing: DoomTheme.Spacing.xs) {
                     HStack {
                         Image(systemName: "lock.shield.fill")
-                            .foregroundStyle(DoomTheme.accent)
+                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
                         Text("Session Isolation")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Spacer()
                         Text("Isolated WKWebsiteDataStore")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
                     }
 
                     HStack {
                         Image(systemName: "hand.raised.fill")
-                            .foregroundStyle(DoomTheme.accent)
+                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
                         Text("Zero Interception")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Spacer()
                         Text("No cookie or auth harvesting")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
                     }
 
                     HStack {
                         Image(systemName: "globe")
-                            .foregroundStyle(DoomTheme.accent)
+                            .foregroundStyle(DoomCyberTheme.electricCyan)
                         Text("Target URL")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Spacer()
                         Text("https://gemini.google.com/")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(DoomTheme.accentText)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.electricCyan)
                     }
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
 
             // Maintenance & Session Management
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                Text("Session & Cache Management")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("SESSION & CACHE MANAGEMENT")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
                 Text("If Google accounts or login states need to be reset, or if authentication becomes restricted, clear all embedded web storage or open Gemini in Safari.")
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textSecondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
-                HStack(spacing: DoomTheme.Spacing.s) {
-                    Button(action: {
+                HStack(spacing: DoomTheme.Spacing.m) {
+                    CyberButton(
+                        title: "CLEAR WEB SESSION DATA",
+                        icon: "trash",
+                        style: .destructive
+                    ) {
                         model.isClearGeminiSessionAlertPresented = true
-                    }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "trash")
-                            Text("Clear Web Session Data")
-                        }
-                        .font(.system(.subheadline, weight: .semibold))
-                        .foregroundStyle(DoomTheme.error)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(DoomTheme.control)
-                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
                     }
-                    .buttonStyle(.plain)
 
                     if let onOpenInSafari = onOpenInSafari {
-                        Button(action: onOpenInSafari) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "safari")
-                                Text("Open Gemini in Safari")
-                            }
-                            .font(.system(.subheadline, weight: .medium))
-                            .foregroundStyle(DoomTheme.textPrimary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(DoomTheme.control)
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
-                        }
-                        .buttonStyle(.plain)
+                        CyberButton(
+                            title: "OPEN GEMINI IN SAFARI",
+                            icon: "safari",
+                            style: .secondary,
+                            action: onOpenInSafari
+                        )
                     }
 
                     Spacer()
 
                     if let msg = model.geminiSessionStatusMessage {
                         Text(msg)
-                            .font(.caption)
-                            .foregroundStyle(DoomTheme.accent)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
                     }
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
         }
     }
 
-    // MARK: - Autonomous Section
+    // MARK: - Autonomous Section (Intelligence)
 
     private var autonomousSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            CyberSectionHeader(
+                tag: "// SYS.INTELLIGENCE",
+                title: "AUTONOMOUS INTELLIGENCE CONFIG",
+                subtitle: "Control multi-step task planning, local verified tool execution, and human-in-the-loop safeguards."
+            )
+
             // Header card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("AUTONOMOUS INTELLIGENCE ENGINE")
+                        Text("AUTONOMOUS ENGINE STATUS")
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .tracking(2.0)
-                            .foregroundStyle(DoomTheme.accentText)
+                            .foregroundStyle(Color.white)
 
-                        Text("Multi-Step Autonomous Execution")
-                            .font(.title3.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                        Text("Decomposes complex requests into structured task plans, invokes verified local tools, and enforces 3-level safety permissions.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
 
                     Spacer()
@@ -2133,35 +2124,26 @@ public struct MainWindowView: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                 }
-
-                Text("Decomposes complex requests into structured task plans, invokes verified local tools, and enforces 3-level safety permissions with strict human-in-the-loop approvals.")
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textSecondary)
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
 
             // Safety & Limits Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Execution Limits & Safeguards")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("EXECUTION LIMITS & SAFEGUARDS")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Maximum Sequential Steps")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Hard loop guard preventing uncontrolled recursive autonomous execution.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                     Spacer()
                     Stepper(
@@ -2176,17 +2158,17 @@ public struct MainWindowView: View {
                         ),
                         in: 1...20
                     )
-                    .font(.system(.body, design: .monospaced))
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
                 }
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Step Timeout")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Maximum duration in seconds before aborting a single autonomous step.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                     Spacer()
                     Stepper(
@@ -2202,17 +2184,17 @@ public struct MainWindowView: View {
                         in: 5...300,
                         step: 5
                     )
-                    .font(.system(.body, design: .monospaced))
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
                 }
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Require Approval for Sensitive Tools")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Level 3 actions (modifying files, running shell commands) require explicit human confirmation.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -2228,49 +2210,39 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
 
             // Tool Permission Levels Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                Text("Tool Safety Hierarchy")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("TOOL SAFETY HIERARCHY")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
                 VStack(spacing: DoomTheme.Spacing.xs) {
                     permissionLevelRow(
                         level: "Level 1: Read-Only",
-                        color: DoomTheme.accent,
+                        color: DoomCyberTheme.electricCyan,
                         tools: "Code Analysis · Text Analysis · Math / Calculation",
                         policy: "Automatic execution (Completely Safe)"
                     )
                     permissionLevelRow(
                         level: "Level 2: Reversible",
-                        color: DoomTheme.warning,
+                        color: DoomCyberTheme.standbyAmber,
                         tools: "Patch Preparation · Draft Preparation",
                         policy: "Staged / Sandboxed execution"
                     )
                     permissionLevelRow(
                         level: "Level 3: Sensitive",
-                        color: DoomTheme.error,
+                        color: DoomCyberTheme.errorCrimson,
                         tools: "File Modification · Command Execution",
                         policy: "Strict Human Approval Required"
                     )
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
         }
     }
 
@@ -2280,59 +2252,44 @@ public struct MainWindowView: View {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(color)
-                        .frame(width: 8, height: 8)
+                        .frame(width: 7, height: 7)
+                        .shadow(color: color.opacity(0.8), radius: 4)
                     Text(level)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(DoomTheme.textPrimary)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color.white)
                 }
                 Text(tools)
-                    .font(.caption)
-                    .foregroundStyle(DoomTheme.textTertiary)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
             }
             Spacer()
             Text(policy)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
                 .foregroundStyle(color)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(color.opacity(0.12))
                 .clipShape(Capsule())
+                .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 1))
         }
         .padding(.vertical, 4)
     }
 
     private var workspaceSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-            // Header card
-            VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-                Text("WORKSPACE & APPEARANCE")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(2.0)
-                    .foregroundStyle(DoomTheme.accentText)
-
-                Text("Theme & Floating Panel Workspace")
-                    .font(.title3.bold())
-                    .foregroundStyle(DoomTheme.textPrimary)
-
-                Text("Customize system-wide visual themes, floating panel geometry, layout memory, and keyboard shortcuts.")
-                    .font(.footnote)
-                    .foregroundStyle(DoomTheme.textSecondary)
-            }
-            .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            CyberSectionHeader(
+                tag: "// SYS.WORKSPACE",
+                title: "WORKSPACE & APPEARANCE",
+                subtitle: "Customize system-wide visual themes, floating panel geometry, layout memory, and keyboard shortcuts."
             )
 
             // Dynamic Theme Switcher Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Visual Theme")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("VISUAL THEME")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
                 HStack(spacing: DoomTheme.Spacing.m) {
                     ForEach(AppTheme.allCases) { theme in
@@ -2342,29 +2299,31 @@ public struct MainWindowView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: theme == .dark ? "moon.stars.fill" : "sun.max.fill")
                                     .font(.system(size: 14))
-                                    .foregroundStyle(model.appTheme == theme ? DoomTheme.accentText : DoomTheme.textSecondary)
+                                    .foregroundStyle(model.appTheme == theme ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(theme.displayName) Mode")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(model.appTheme == theme ? DoomTheme.textPrimary : DoomTheme.textSecondary)
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(model.appTheme == theme ? Color.white : DoomCyberTheme.restrainedSilver)
 
-                                    Text(theme == .dark ? "#131314 canvas, silver text" : "#FFFFFF canvas, dark text")
-                                        .font(.caption2)
-                                        .foregroundStyle(DoomTheme.textTertiary)
+                                    Text(theme == .dark ? "#05080D midnight canvas" : "#F8FAFC crisp canvas")
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                                 }
                                 Spacer()
                                 if model.appTheme == theme {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(DoomTheme.accentText)
+                                        .font(.system(size: 16))
+                                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                                        .shadow(color: DoomCyberTheme.electricCyan.opacity(0.6), radius: 4)
                                 }
                             }
                             .padding(DoomTheme.Spacing.m)
-                            .background(model.appTheme == theme ? DoomTheme.accent.opacity(0.12) : DoomTheme.control.opacity(0.5))
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                            .background(model.appTheme == theme ? DoomCyberTheme.electricCyan.opacity(0.12) : DoomCyberTheme.darkGraphite.opacity(0.6))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
                             .overlay(
-                                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                                    .stroke(model.appTheme == theme ? DoomTheme.accentText : DoomTheme.steel.opacity(0.3), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(model.appTheme == theme ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.25), lineWidth: 1.5)
                             )
                         }
                         .buttonStyle(.plain)
@@ -2372,29 +2331,24 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
 
             // Panel Geometry & Layout Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-                Text("Floating Panel Dimensions & Memory")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("FLOATING PANEL DIMENSIONS & MEMORY")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remember Panel Size & Position")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Preserves your preferred floating panel position and dimensions across launches and mode switches.")
-                            .font(.footnote)
-                            .foregroundStyle(DoomTheme.textTertiary)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -2405,57 +2359,50 @@ public struct MainWindowView: View {
                     .controlSize(.small)
                 }
 
-                Divider().background(DoomTheme.steel.opacity(0.2))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
 
                 HStack(spacing: DoomTheme.Spacing.m) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("DOOM Mode Dimensions")
-                            .font(.caption.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Default: 560 × 460 pt (Min: 380 × 300 pt)")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                     Spacer()
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Gemini Mode Dimensions")
-                            .font(.caption.bold())
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color.white)
                         Text("Default: 900 × 700 pt (Min: 520 × 420 pt)")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textSecondary)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(DoomCyberTheme.mutedSteel)
                     }
                 }
 
-                Divider().background(DoomTheme.steel.opacity(0.2))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
 
                 HStack {
                     Text("Boundary Clamping: Prevents panel from being lost off-screen when disconnecting displays.")
-                        .font(.caption2)
-                        .foregroundStyle(DoomTheme.textTertiary)
+                        .font(.system(size: 10))
+                        .foregroundStyle(DoomCyberTheme.mutedSteel)
                     Spacer()
-                    Button("Reset Window Layout") {
+                    CyberButton(title: "RESET WINDOW LAYOUT", icon: "arrow.counterclockwise", style: .secondary) {
                         model.resetPanelLayout()
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
 
             // Shortcuts Reference Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
-                Text("Dedicated Keyboard Shortcuts")
-                    .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                Text("DEDICATED KEYBOARD SHORTCUTS")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCyberTheme.electricCyan)
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
 
                 VStack(spacing: DoomTheme.Spacing.xs) {
                     shortcutReferenceRow(
@@ -2476,12 +2423,7 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .background(DoomTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.cardRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoomTheme.cardRadius)
-                    .stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
-            )
+            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
         }
     }
 
@@ -2489,23 +2431,23 @@ public struct MainWindowView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.white)
                 Text(description)
-                    .font(.caption)
-                    .foregroundStyle(DoomTheme.textTertiary)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DoomCyberTheme.mutedSteel)
             }
             Spacer()
             Text(keys)
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomTheme.accentText)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundStyle(DoomCyberTheme.electricCyan)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(DoomTheme.control)
-                .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                .background(DoomCyberTheme.midnightBlack)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(
-                    RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
-                        .stroke(DoomTheme.steel.opacity(0.4), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(DoomCyberTheme.electricCyan.opacity(0.4), lineWidth: 1)
                 )
         }
         .padding(.vertical, 4)

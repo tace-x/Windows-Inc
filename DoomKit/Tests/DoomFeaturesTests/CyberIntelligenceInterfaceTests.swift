@@ -130,4 +130,62 @@ struct CyberIntelligenceInterfaceTests {
         let overview = CyberOverviewView(model: model)
         #expect(overview.model.activeProviderID == .gemini)
     }
+
+    @Test("PermissionControlCenterView can be instantiated with cyber theme")
+    @MainActor
+    func testPermissionControlCenterView() {
+        let model = MainWindowModel(
+            context: makeContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: TestPermissionChecker(),
+                preferences: TestPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        let view = PermissionControlCenterView(
+            model: model,
+            onResetAll: {},
+            onResetSingle: { _ in }
+        )
+        #expect(view.model.selectedSection == .overview)
+    }
+
+    @Test("DoomSettingsView can be instantiated with cyber theme")
+    @MainActor
+    func testDoomSettingsView() {
+        let model = MainWindowModel(
+            context: makeContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: TestPermissionChecker(),
+                preferences: TestPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        let view = DoomSettingsView(
+            model: model,
+            onOpenPrivacyNotice: {}
+        )
+        #expect(view.model.appTheme == .dark)
+    }
+
+    @Test("Cyber reusable components initialize and render correctly")
+    @MainActor
+    func testCyberUIComponents() {
+        let header = CyberSectionHeader(tag: "// SYS.TEST", title: "TEST SECTION", subtitle: "Test subtitle")
+        #expect(header.tag == "// SYS.TEST")
+        #expect(header.title == "TEST SECTION")
+
+        let badge = CyberStatusBadge("OPERATIONAL", status: .operational)
+        #expect(badge.text == "OPERATIONAL")
+
+        let button = CyberButton(title: "EXECUTE", icon: "bolt", style: .primary) {}
+        #expect(button.title == "EXECUTE")
+        #expect(button.icon == "bolt")
+    }
 }
