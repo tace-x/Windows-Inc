@@ -22,6 +22,7 @@ private struct AppPreferences: PreferencesStoring {
     private let lastSharedPanelSizeKey = "lastSharedPanelSize"
     private let lastDoomPanelSizeKey = "lastDoomPanelSize"
     private let lastGeminiPanelSizeKey = "lastGeminiPanelSize"
+    private let panelOpacityKey = "panelOpacity"
     private let providerConfigPrefix = "providerConfig_"
 
     var privacyNoticeAcknowledgedVersion: Int {
@@ -215,6 +216,20 @@ private struct AppPreferences: PreferencesStoring {
         nonmutating set { lastPanelSize = newValue }
     }
 
+    var panelOpacity: Double {
+        get {
+            if UserDefaults.standard.object(forKey: panelOpacityKey) == nil {
+                return 1.0
+            }
+            let val = UserDefaults.standard.double(forKey: panelOpacityKey)
+            return min(max(val, 0.40), 1.00)
+        }
+        nonmutating set {
+            let clamped = min(max(newValue, 0.40), 1.00)
+            UserDefaults.standard.set(clamped, forKey: panelOpacityKey)
+        }
+    }
+
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration {
         let key = providerConfigPrefix + providerID.rawValue
         guard let data = UserDefaults.standard.data(forKey: key),
@@ -350,6 +365,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = PanelController(assistant: assistant)
         controller.activeMode = prefs.activePanelMode
         controller.currentTheme = prefs.appTheme
+        controller.panelOpacity = prefs.panelOpacity
         controller.shouldRestoreLayout = prefs.restorePanelLayout
         if prefs.restorePanelLayout {
             if let origin = prefs.lastPanelOrigin {
@@ -389,6 +405,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.onOpenInSafariHandler = {
             NSWorkspace.shared.open(GeminiWebController.geminiURL)
+        }
+        controller.onOpacityChangedHandler = { [prefs] newOpacity in
+            prefs.panelOpacity = newOpacity
         }
         self.panelController = controller
 

@@ -9,36 +9,38 @@ import DoomCore
 public struct GeminiWebView: View {
     @Bindable public var controller: GeminiWebController
     public var currentTheme: AppTheme
+    public var opacity: Double
+    public var onOpacityChanged: ((Double) -> Void)?
     public var onOpenInSafari: (() -> Void)?
     public var onCopyHandoff: ((String) -> Void)?
 
     public init(
         controller: GeminiWebController,
         currentTheme: AppTheme = .dark,
+        opacity: Double = 1.0,
+        onOpacityChanged: ((Double) -> Void)? = nil,
         onOpenInSafari: (() -> Void)? = nil,
         onCopyHandoff: ((String) -> Void)? = nil
     ) {
         self.controller = controller
         self.currentTheme = currentTheme
+        self.opacity = opacity
+        self.onOpacityChanged = onOpacityChanged
         self.onOpenInSafari = onOpenInSafari
         self.onCopyHandoff = onCopyHandoff
     }
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Navigation Bar
-            webNavigationToolbar
+            // Opacity-Control Toolbar (replacing old browser navigation stripe)
+            opacityControlToolbar
 
-            // Loading Progress Bar or Hairline Separator
+            // Loading Progress Bar
             if controller.isLoading {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .tint(DoomTheme.accent)
                     .frame(height: 2)
-            } else {
-                Rectangle()
-                    .fill(DoomTheme.separator)
-                    .frame(height: 1)
             }
 
             // Handoff Banner (if selection text was transferred)
@@ -126,83 +128,50 @@ public struct GeminiWebView: View {
         )
     }
 
-    private var webNavigationToolbar: some View {
-        HStack(spacing: DoomTheme.Spacing.xs) {
-            // Back / Forward Buttons
-            Button(action: { controller.goBack() }) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(controller.canGoBack ? DoomTheme.navIconPrimary : DoomTheme.textTertiary.opacity(0.3))
+    private var opacityControlToolbar: some View {
+        HStack(spacing: DoomTheme.Spacing.s) {
+            // Transparency Icon Button (click to restore full 100% opacity)
+            Button(action: {
+                onOpacityChanged?(1.0)
+            }) {
+                Image(systemName: opacity < 1.0 ? "circle.lefthalf.filled" : "circle.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(currentTheme == .dark ? DoomTheme.navIconSecondary : DoomTheme.navIconPrimary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!controller.canGoBack)
-            .accessibilityLabel("Go back")
+            .help("Restore 100% opacity")
+            .accessibilityLabel("Restore 100% opacity")
 
-            Button(action: { controller.goForward() }) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(controller.canGoForward ? DoomTheme.navIconPrimary : DoomTheme.textTertiary.opacity(0.3))
-            }
-            .buttonStyle(.plain)
-            .disabled(!controller.canGoForward)
-            .accessibilityLabel("Go forward")
-
-            Button(action: { controller.reload() }) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(DoomTheme.navIconSecondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Reload page")
-
-            Spacer()
-
-            // Domain Security Badge
-            HStack(spacing: 4) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 9))
-                    .foregroundStyle(DoomTheme.accentText)
-
-                Text("gemini.google.com")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(DoomTheme.textPrimary)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(DoomTheme.badgeBackground)
-            .clipShape(Capsule())
-            .overlay(
-                Capsule()
-                    .stroke(DoomTheme.separator, lineWidth: 1)
+            // Minimal Horizontal Slider
+            Slider(
+                value: Binding(
+                    get: { opacity },
+                    set: { onOpacityChanged?($0) }
+                ),
+                in: 0.40...1.00
             )
+            .controlSize(.small)
+            .tint(DoomTheme.accent)
+            .accessibilityLabel("Window Opacity")
 
-            Spacer()
-
-            // External Safari Fallback
-            if let onOpenInSafari = onOpenInSafari {
-                Button(action: onOpenInSafari) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "safari")
-                            .font(.system(size: 11))
-                        Text("Open in Safari")
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                    .foregroundStyle(DoomTheme.navIconSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(DoomTheme.badgeBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(DoomTheme.separator, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open genuine Gemini website in Safari")
+            // Percentage Indicator (click to restore full 100% opacity)
+            Button(action: {
+                onOpacityChanged?(1.0)
+            }) {
+                Text("\(Int(round(opacity * 100)))%")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(DoomTheme.textPrimary)
+                    .frame(width: 38, alignment: .trailing)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help("Click to restore 100% opacity")
+            .accessibilityLabel("Current opacity: \(Int(round(opacity * 100))) percent")
         }
-        .padding(.horizontal, DoomTheme.Spacing.s)
-        .padding(.vertical, 6)
+        .padding(.horizontal, DoomTheme.Spacing.m)
+        .padding(.vertical, 5)
         .background(DoomTheme.toolbarBackground)
         .overlay(
             Rectangle()

@@ -47,9 +47,11 @@ public struct PanelView: View {
     public let state: PanelContentState
     public let activeMode: PanelMode
     public let currentTheme: AppTheme
+    public let panelOpacity: Double
     public let geminiWebController: GeminiWebController?
     public let onModeChanged: ((PanelMode) -> Void)?
     public let onThemeChanged: ((AppTheme) -> Void)?
+    public let onOpacityChanged: ((Double) -> Void)?
     public let onOpenInSafari: (() -> Void)?
     public let privacyStatusLine: String?
     public let statusNotice: PanelStatusNotice?
@@ -70,9 +72,11 @@ public struct PanelView: View {
         state: PanelContentState,
         activeMode: PanelMode = .doom,
         currentTheme: AppTheme = .dark,
+        panelOpacity: Double = 1.0,
         geminiWebController: GeminiWebController? = nil,
         onModeChanged: ((PanelMode) -> Void)? = nil,
         onThemeChanged: ((AppTheme) -> Void)? = nil,
+        onOpacityChanged: ((Double) -> Void)? = nil,
         onOpenInSafari: (() -> Void)? = nil,
         privacyStatusLine: String? = nil,
         statusNotice: PanelStatusNotice? = nil,
@@ -89,9 +93,11 @@ public struct PanelView: View {
         self.state = state
         self.activeMode = activeMode
         self.currentTheme = currentTheme
+        self.panelOpacity = panelOpacity
         self.geminiWebController = geminiWebController
         self.onModeChanged = onModeChanged
         self.onThemeChanged = onThemeChanged
+        self.onOpacityChanged = onOpacityChanged
         self.onOpenInSafari = onOpenInSafari
         self.privacyStatusLine = privacyStatusLine
         self.statusNotice = statusNotice
@@ -132,6 +138,8 @@ public struct PanelView: View {
                     GeminiWebView(
                         controller: controller,
                         currentTheme: currentTheme,
+                        opacity: panelOpacity,
+                        onOpacityChanged: onOpacityChanged,
                         onOpenInSafari: onOpenInSafari,
                         onCopyHandoff: { text in
                             let pb = NSPasteboard.general

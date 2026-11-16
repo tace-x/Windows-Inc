@@ -23,6 +23,11 @@ public final class PanelController: NSObject, NSWindowDelegate {
     }
     public var shouldRestoreLayout: Bool = true
     public var currentTheme: AppTheme = .dark
+    public var panelOpacity: Double = 1.0 {
+        didSet {
+            applyOpacity()
+        }
+    }
 
     public var state: PanelContentState = .empty
     public private(set) var statusNotice: PanelStatusNotice?
@@ -41,6 +46,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public var onOpenInSafariHandler: (() -> Void)?
     public var onModeChangedHandler: ((PanelMode) -> Void)?
     public var onThemeChangedHandler: ((AppTheme) -> Void)?
+    public var onOpacityChangedHandler: ((Double) -> Void)?
     public var onSharedLayoutChangedHandler: ((CGPoint?, CGSize?) -> Void)?
     public var onLayoutChangedHandler: ((CGPoint?, CGSize?, CGSize?) -> Void)?
 
@@ -86,6 +92,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
             if clampedRect != p.frame {
                 p.setFrame(clampedRect, display: true, animate: false)
             }
+            p.alphaValue = CGFloat(panelOpacity)
         }
 
         updateHostingView()
@@ -144,6 +151,23 @@ public final class PanelController: NSObject, NSWindowDelegate {
         if self.statusNotice != nil {
             self.statusNotice = nil
             updateHostingView()
+        }
+    }
+
+    public func setOpacity(_ opacity: Double) {
+        let clamped = min(max(opacity, 0.40), 1.00)
+        guard abs(self.panelOpacity - clamped) > 0.0001 else { return }
+        self.panelOpacity = clamped
+        applyOpacity()
+        updateHostingView()
+        onOpacityChangedHandler?(clamped)
+    }
+
+    private func applyOpacity() {
+        guard let p = panel else { return }
+        let alpha = CGFloat(panelOpacity)
+        if abs(p.alphaValue - alpha) > 0.0001 {
+            p.alphaValue = alpha
         }
     }
 
@@ -250,6 +274,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
         let newPanel = DoomPanel(contentRect: targetFrame, sharingType: targetSharingType)
         newPanel.sharingType = targetSharingType
         newPanel.minSize = minSize
+        newPanel.alphaValue = CGFloat(panelOpacity)
         newPanel.delegate = self
         newPanel.onCancelOrClose = { [weak self] in
             guard let self = self else { return }
@@ -277,12 +302,16 @@ public final class PanelController: NSObject, NSWindowDelegate {
             state: self.state,
             activeMode: self.activeMode,
             currentTheme: self.currentTheme,
+            panelOpacity: self.panelOpacity,
             geminiWebController: self.geminiWebController,
             onModeChanged: { [weak self] newMode in
                 self?.setMode(newMode)
             },
             onThemeChanged: { [weak self] newTheme in
                 self?.setTheme(newTheme)
+            },
+            onOpacityChanged: { [weak self] newOpacity in
+                self?.setOpacity(newOpacity)
             },
             onOpenInSafari: { [weak self] in
                 self?.onOpenInSafariHandler?()
@@ -371,6 +400,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
             p.setFrame(clampedRect, display: true, animate: false)
         }
 
+        p.alphaValue = CGFloat(panelOpacity)
         p.orderFrontRegardless()
         self.isVisible = true
         self.visibility = .visibleInteractive

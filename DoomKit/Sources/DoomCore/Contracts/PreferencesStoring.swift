@@ -17,6 +17,7 @@ public protocol PreferencesStoring: Sendable {
     var lastPanelSize: PanelSize? { get nonmutating set }
     var lastDoomPanelSize: PanelSize? { get nonmutating set }
     var lastGeminiPanelSize: PanelSize? { get nonmutating set }
+    var panelOpacity: Double { get nonmutating set }
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration
     func saveProviderConfiguration(_ configuration: ProviderConfiguration)
 }
@@ -84,6 +85,11 @@ extension PreferencesStoring {
 
     public var lastGeminiPanelSize: PanelSize? {
         get { nil }
+        nonmutating set {}
+    }
+
+    public var panelOpacity: Double {
+        get { 1.0 }
         nonmutating set {}
     }
 

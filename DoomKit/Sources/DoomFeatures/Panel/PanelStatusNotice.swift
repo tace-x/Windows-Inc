@@ -29,3 +29,4 @@ public struct PanelStatusNotice: Equatable, Sendable {
         self.actionTitle = actionTitle
     }
 }
+
