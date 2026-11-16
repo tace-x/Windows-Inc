@@ -6,6 +6,9 @@ import ApplicationServices
 #if canImport(AppKit)
 import AppKit
 #endif
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 public struct SystemPermissionChecker: PermissionChecking, Sendable {
     public init() {}
@@ -15,6 +18,14 @@ public struct SystemPermissionChecker: PermissionChecking, Sendable {
         return AXIsProcessTrusted() ? .granted : .notGranted
         #else
         return .notGranted
+        #endif
+    }
+
+    public func screenRecordingState() -> DetailedPermissionStatus {
+        #if canImport(CoreGraphics)
+        return CGPreflightScreenCaptureAccess() ? .granted : .notGranted
+        #else
+        return .statusUnavailable
         #endif
     }
 

@@ -88,6 +88,9 @@ public final class MainWindowModel {
         public let setThemeAction: (@MainActor (AppTheme) -> Void)?
         public let resetLayoutAction: (@MainActor () -> Void)?
 
+        // Phase 5 additions: Permission Control Center
+        public let permissionResetManager: (any PermissionResetting)?
+
         public init(
             permissions: any PermissionChecking,
             preferences: any PreferencesStoring,
@@ -126,7 +129,8 @@ public final class MainWindowModel {
             clearAnalyticsAction: (@Sendable () async -> Void)? = nil,
             runDiagnosticsAction: (@Sendable () async -> DiagnosticsReport)? = nil,
             setThemeAction: (@MainActor (AppTheme) -> Void)? = nil,
-            resetLayoutAction: (@MainActor () -> Void)? = nil
+            resetLayoutAction: (@MainActor () -> Void)? = nil,
+            permissionResetManager: (any PermissionResetting)? = nil
         ) {
             self.permissions = permissions
             self.preferences = preferences
@@ -142,6 +146,7 @@ public final class MainWindowModel {
             self.selfTestAction = selfTestAction
             self.setThemeAction = setThemeAction
             self.resetLayoutAction = resetLayoutAction
+            self.permissionResetManager = permissionResetManager
 
             self.providerKeyStatusProvider = providerKeyStatusProvider ?? { provider in
                 if provider == .gemini {
@@ -254,28 +259,51 @@ public final class MainWindowModel {
     // AI Control Center Section
     public enum ControlCenterSection: String, CaseIterable, Identifiable, Sendable {
         case overview = "Overview"
-        case providers = "Providers"
+        case providers = "AI Providers"
         case modelLibrary = "Model Library"
+        case intelligence = "Intelligence"
+        case memory = "Memory"
+        case automation = "Automation"
+        case diagnostics = "Diagnostics"
+        case permissions = "Permissions"
+        case settings = "Settings"
+
+        // Compatibility aliases:
         case routing = "Routing"
         case performance = "Performance"
-        case diagnostics = "Diagnostics"
         case geminiWeb = "Gemini Web"
         case autonomous = "Autonomous"
         case workspace = "Workspace"
 
         public var id: String { rawValue }
 
+        public static var sidebarSections: [ControlCenterSection] {
+            [
+                .overview,
+                .providers,
+                .modelLibrary,
+                .intelligence,
+                .memory,
+                .automation,
+                .diagnostics,
+                .permissions,
+                .settings
+            ]
+        }
+
         public var iconName: String {
             switch self {
             case .overview: return "square.grid.2x2"
             case .providers: return "server.rack"
             case .modelLibrary: return "cpu"
-            case .routing: return "arrow.triangle.branch"
-            case .performance: return "chart.xyaxis.line"
+            case .intelligence, .autonomous: return "brain.head.profile"
+            case .memory, .performance: return "memorychip"
+            case .automation: return "bolt.square"
             case .diagnostics: return "stethoscope"
+            case .permissions: return "lock.shield"
+            case .settings, .workspace: return "gearshape"
+            case .routing: return "arrow.triangle.branch"
             case .geminiWeb: return "globe"
-            case .autonomous: return "brain.head.profile"
-            case .workspace: return "macwindow.on.rectangle"
             }
         }
     }
@@ -292,6 +320,18 @@ public final class MainWindowModel {
     public var exportedReportText: String = ""
     public var modelSearchText: String = ""
     public var modelProviderFilter: ProviderID? = nil
+
+    // Permission Control Center State
+    public var managedPermissions: [ManagedPermissionItem] = []
+    public var isResetPermissionsDialogPresented: Bool = false
+    public var permissionToReset: ManagedPermissionItem? = nil
+    public var isResettingPermissions: Bool = false
+    public var lastPermissionResetResult: PermissionResetResult? = nil
+    public var permissionResetFeedbackMessage: String? = nil
+
+    // UI/UX Navigation & Brand
+    public var isSidebarExpanded: Bool = true
+    public var isStartupSequenceActive: Bool = false
 
     // Gemini Web State
     public var isGeminiWebEnabled: Bool = true
@@ -393,6 +433,7 @@ public final class MainWindowModel {
         self.shortcutStatus = dependencies.shortcutStatusProvider()
 
         await refreshAnalytics()
+        await loadPermissions()
 
         updateStatus()
     }
@@ -715,6 +756,125 @@ public final class MainWindowModel {
 
     public func setControlCenterSection(_ section: ControlCenterSection) {
         self.selectedSection = section
+        if section == .permissions {
+            Task {
+                await loadPermissions()
+            }
+        }
+    }
+
+    public func toggleSidebar() {
+        self.isSidebarExpanded.toggle()
+    }
+
+    public func loadPermissions() async {
+        if let manager = dependencies.permissionResetManager {
+            self.managedPermissions = await manager.inspectPermissions()
+        } else {
+            let accStatus = dependencies.permissions.accessibilityState()
+            self.managedPermissions = [
+                ManagedPermissionItem(
+                    id: "accessibility",
+                    service: "Accessibility",
+                    displayName: "Accessibility",
+                    whyNeeded: "Acquires selected text from foreground macOS applications for instant AI answers and Master Copy shortcuts.",
+                    status: accStatus == .granted ? .granted : .notGranted,
+                    canReset: true,
+                    reauthorizationGuide: "Trigger selection or shortcut, then toggle DOOM ON in System Settings > Privacy & Security > Accessibility.",
+                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+                ),
+                ManagedPermissionItem(
+                    id: "screenCapture",
+                    service: "ScreenCapture",
+                    displayName: "Screen Recording",
+                    whyNeeded: "Detects active screen sharing and window visibility for strict display privacy and floating panel exclusion.",
+                    status: .statusUnavailable,
+                    canReset: true,
+                    reauthorizationGuide: "Toggle DOOM ON in System Settings > Privacy & Security > Screen & System Audio Recording.",
+                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                ),
+                ManagedPermissionItem(
+                    id: "inputMonitoring",
+                    service: "ListenEvent",
+                    displayName: "Input Monitoring",
+                    whyNeeded: "Permits global keyboard chord and hotkey observation (Control+Shift+H, Control+Shift+Space, Control+Shift+G) when running in background.",
+                    status: .requiresUserAction,
+                    canReset: true,
+                    reauthorizationGuide: "If global shortcuts are unresponsive, verify DOOM is listed in System Settings > Privacy & Security > Input Monitoring.",
+                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+                ),
+                ManagedPermissionItem(
+                    id: "automation",
+                    service: "AppleEvents",
+                    displayName: "Automation (Apple Events)",
+                    whyNeeded: "Allows autonomous intelligence tasks to communicate with scriptable macOS applications when requested.",
+                    status: .notDetermined,
+                    canReset: true,
+                    reauthorizationGuide: "Click Allow on macOS authorization dialogs during automated multi-application actions.",
+                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
+                )
+            ]
+        }
+    }
+
+    public func resetSinglePermission(_ item: ManagedPermissionItem) async {
+        guard !isResettingPermissions else { return }
+        isResettingPermissions = true
+        defer { isResettingPermissions = false }
+
+        if let manager = dependencies.permissionResetManager {
+            let result = await manager.resetPermission(service: item.service)
+            self.lastPermissionResetResult = result
+            if result.isSuccess {
+                self.permissionResetFeedbackMessage = "PERMISSIONS RESET INITIATED · \(item.displayName) reset completed. Relaunch DOOM or trigger the feature to reauthorize."
+            } else {
+                self.permissionResetFeedbackMessage = "RESET FAILED: \(result.output)"
+            }
+        } else {
+            self.lastPermissionResetResult = PermissionResetResult(
+                service: item.service,
+                exitCode: -1,
+                output: "Permission reset manager unavailable",
+                isSuccess: false
+            )
+            self.permissionResetFeedbackMessage = "Permission reset manager unavailable in current context."
+        }
+        await loadPermissions()
+    }
+
+    public func resetAllPermissions() async {
+        guard !isResettingPermissions else { return }
+        isResettingPermissions = true
+        defer { isResettingPermissions = false }
+
+        if let manager = dependencies.permissionResetManager {
+            let result = await manager.resetAllPermissions()
+            self.lastPermissionResetResult = result
+            if result.isSuccess {
+                self.permissionResetFeedbackMessage = "PERMISSIONS RESET INITIATED · All DOOM permissions reset. Relaunch DOOM or trigger features to reauthorize."
+            } else {
+                self.permissionResetFeedbackMessage = "RESET FAILED: \(result.output)"
+            }
+        } else {
+            self.lastPermissionResetResult = PermissionResetResult(
+                service: "All",
+                exitCode: -1,
+                output: "Permission reset manager unavailable",
+                isSuccess: false
+            )
+            self.permissionResetFeedbackMessage = "Permission reset manager unavailable in current context."
+        }
+        await loadPermissions()
+    }
+
+    public func openPermissionSettings(urlString: String?) {
+        #if canImport(AppKit)
+        if let str = urlString, let url = URL(string: str) {
+            NSWorkspace.shared.open(url)
+        } else {
+            dependencies.permissions.openAccessibilitySettings()
+        }
+        #endif
     }
 
     public func setAnalyticsTimeFilter(_ filter: AnalyticsTimeFilter) async {
@@ -797,6 +957,10 @@ public final class MainWindowModel {
         dependencies.setThemeAction?(theme)
     }
 
+    public func setTheme(_ theme: AppTheme) {
+        setAppTheme(theme)
+    }
+
     public func setRestorePanelLayout(_ restore: Bool) {
         self.restorePanelLayout = restore
         dependencies.preferences.restorePanelLayout = restore
@@ -808,6 +972,10 @@ public final class MainWindowModel {
         dependencies.preferences.lastPanelSize = nil
         dependencies.preferences.lastDoomPanelSize = nil
         dependencies.preferences.lastGeminiPanelSize = nil
+    }
+
+    public func resetLayout() {
+        resetPanelLayout()
     }
 
     public func updateAutonomousLimits(_ limits: TaskPlanLimits) {

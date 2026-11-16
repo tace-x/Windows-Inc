@@ -12,7 +12,7 @@ struct DOOMApp: App {
             MainWindowView(model: appDelegate.mainWindowModel)
         }
         .windowResizability(.contentSize)
-        .defaultSize(width: 560, height: 640)
+        .defaultSize(width: 960, height: 680)
 
         MenuBarExtra {
             StatusMenuContent(

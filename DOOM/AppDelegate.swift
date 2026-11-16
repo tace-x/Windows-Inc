@@ -549,7 +549,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             resetLayoutAction: { [weak controller] in
                 controller?.resetLayout()
-            }
+            },
+            permissionResetManager: PermissionResetManager(
+                bundleID: loadedContext.configuration.bundleIdentifier,
+                permissionChecker: perms
+            )
         )
 
         self.mainWindowModel = MainWindowModel(context: loadedContext, dependencies: dependencies)

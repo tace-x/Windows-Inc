@@ -12,6 +12,8 @@ public struct MainWindowView: View {
     @State private var freeLLMAPIBaseURL: String = "http://localhost:3001/v1"
     @State private var providerToRemoveKey: ProviderID? = nil
     @State private var isSystemSettingsExpanded: Bool = false
+    @State private var isResetAllConfirmationPresented: Bool = false
+    @State private var serviceToReset: ManagedPermissionItem? = nil
 
     public init(
         model: MainWindowModel,
@@ -28,44 +30,81 @@ public struct MainWindowView: View {
             DoomTheme.background
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                // 1. Executive Header & Control Center Navigation
-                controlCenterHeader
+            HStack(spacing: 0) {
+                // 1. Futuristic Left Cyber Sidebar
+                cyberSidebar
 
-                Divider().background(DoomTheme.steel.opacity(0.3))
+                Rectangle()
+                    .fill(DoomTheme.separator)
+                    .frame(width: 1)
 
-                // 2. Active Section Scroll Content
-                ScrollView {
-                    VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
-                        switch model.selectedSection {
-                        case .overview:
-                            overviewSection
-                        case .providers:
-                            providersSection
-                        case .modelLibrary:
-                            modelLibrarySection
-                        case .routing:
-                            routingSection
-                        case .performance:
-                            performanceSection
-                        case .diagnostics:
-                            diagnosticsSection
-                        case .geminiWeb:
-                            geminiWebSection
-                        case .autonomous:
-                            autonomousSection
-                        case .workspace:
-                            workspaceSection
+                // 2. Main Content Column
+                VStack(spacing: 0) {
+                    // Minimal Top Cyber Header
+                    cyberTopHeader
+
+                    Rectangle()
+                        .fill(DoomTheme.separator)
+                        .frame(height: 1)
+
+                    // Active Section Scroll Area
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: DoomTheme.Spacing.l) {
+                            switch model.selectedSection {
+                            case .overview:
+                                CyberOverviewView(model: model)
+                            case .providers:
+                                providersSection
+                            case .modelLibrary:
+                                modelLibrarySection
+                            case .intelligence, .autonomous:
+                                autonomousSection
+                            case .memory, .performance:
+                                performanceSection
+                            case .automation:
+                                routingSection
+                            case .diagnostics:
+                                diagnosticsSection
+                            case .permissions:
+                                PermissionControlCenterView(
+                                    model: model,
+                                    onResetAll: {
+                                        isResetAllConfirmationPresented = true
+                                    },
+                                    onResetSingle: { item in
+                                        serviceToReset = item
+                                    }
+                                )
+                            case .settings, .workspace:
+                                DoomSettingsView(
+                                    model: model,
+                                    onOpenPrivacyNotice: {
+                                        model.isPrivacySheetPresented = true
+                                    }
+                                )
+                            case .routing:
+                                routingSection
+                            case .geminiWeb:
+                                geminiWebSection
+                            }
                         }
-
-                        // Collapsible System Settings (Checklist, Shortcuts, Privacy)
-                        systemSettingsSection
+                        .padding(DoomTheme.Spacing.l)
                     }
-                    .padding(DoomTheme.Spacing.l)
                 }
             }
+
+            // Startup animation overlay
+            if model.isStartupSequenceActive {
+                DoomStartupSequenceView {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        model.isStartupSequenceActive = false
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(100)
+            }
         }
-        .frame(minWidth: 640, minHeight: 560)
+        .frame(minWidth: 780, minHeight: 560)
         .preferredColorScheme(model.appTheme == .dark ? .dark : .light)
         .sheet(isPresented: $model.isPrivacySheetPresented) {
             PrivacyNoticeView(
@@ -79,6 +118,42 @@ public struct MainWindowView: View {
         }
         .sheet(isPresented: $model.isExportDiagnosticsSheetPresented) {
             diagnosticsExportSheet
+        }
+        .confirmationDialog(
+            "Reset all DOOM macOS permissions?",
+            isPresented: $isResetAllConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Reset All Permissions", role: .destructive) {
+                Task {
+                    await model.resetAllPermissions()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will invoke macOS tccutil to reset Accessibility, Screen Recording, Input Monitoring, and Automation permissions for DOOM. You will need to re-grant permissions when requested by macOS. Application data, API keys, and preferences will NOT be deleted.")
+        }
+        .confirmationDialog(
+            "Reset \(serviceToReset?.displayName ?? "Permission") for DOOM?",
+            isPresented: Binding(
+                get: { serviceToReset != nil },
+                set: { if !$0 { serviceToReset = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Reset \(serviceToReset?.displayName ?? "Permission")", role: .destructive) {
+                if let item = serviceToReset {
+                    Task {
+                        await model.resetSinglePermission(item)
+                        serviceToReset = nil
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                serviceToReset = nil
+            }
+        } message: {
+            Text("This will invoke macOS tccutil to reset \(serviceToReset?.displayName ?? "this service") for DOOM. You will need to re-grant permission when requested by macOS. Application data will NOT be deleted.")
         }
         .confirmationDialog(
             "Remove the API key from this Mac?",
@@ -137,74 +212,225 @@ public struct MainWindowView: View {
         }
     }
 
-    // MARK: - Header & Navigation
+    // MARK: - Futuristic Cyber Sidebar
 
-    private var controlCenterHeader: some View {
-        VStack(spacing: DoomTheme.Spacing.s) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: DoomTheme.Spacing.xs) {
-                        Text(model.title)
-                            .font(.system(size: 22, weight: .heavy))
-                            .tracking(4.0)
+    private var cyberSidebar: some View {
+        VStack(spacing: 0) {
+            // DOOM Brand Header
+            HStack(spacing: DoomTheme.Spacing.s) {
+                DoomLogoView(size: model.isSidebarExpanded ? 32 : 26, showGlow: true)
+
+                if model.isSidebarExpanded {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(DoomBrand.name)
+                            .font(.system(size: 15, weight: .black, design: .monospaced))
+                            .tracking(2.5)
                             .foregroundStyle(DoomTheme.metal)
 
-                        Text("·")
-                            .foregroundStyle(DoomTheme.steel)
-
-                        Text("AI CONTROL CENTER")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .tracking(2.0)
-                            .foregroundStyle(DoomTheme.accentText)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(DoomTheme.accent.opacity(0.15))
-                            .clipShape(Capsule())
-                    }
-
-                    HStack(spacing: DoomTheme.Spacing.xs) {
-                        Text(model.versionText)
-                            .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(DoomTheme.textTertiary)
-
-                        Text("·")
-                            .foregroundStyle(DoomTheme.steel)
-
-                        statusBadge
-                    }
-                }
-
-                Spacer()
-            }
-            .padding(.horizontal, DoomTheme.Spacing.l)
-            .padding(.top, DoomTheme.Spacing.m)
-
-            // Section Navigation Bar
-            HStack(spacing: DoomTheme.Spacing.xxs) {
-                ForEach(MainWindowModel.ControlCenterSection.allCases) { section in
-                    Button(action: {
-                        model.setControlCenterSection(section)
-                    }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: section.iconName)
-                                .font(.system(size: 11, weight: .medium))
-                            Text(section.rawValue)
-                                .font(.system(size: 12, weight: model.selectedSection == section ? .semibold : .regular))
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color(red: 0.06, green: 0.72, blue: 0.51))
+                                .frame(width: 5, height: 5)
+                            Text("CYBER OS")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(Color(red: 0.06, green: 0.72, blue: 0.51))
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(model.selectedSection == section ? DoomTheme.control : Color.clear)
-                        .foregroundStyle(model.selectedSection == section ? DoomTheme.textPrimary : DoomTheme.textSecondary)
-                        .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
                     }
-                    .buttonStyle(.plain)
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
                 }
+
                 Spacer()
             }
-            .padding(.horizontal, DoomTheme.Spacing.l)
-            .padding(.bottom, DoomTheme.Spacing.xs)
+            .padding(.horizontal, model.isSidebarExpanded ? DoomTheme.Spacing.m : 8)
+            .padding(.vertical, DoomTheme.Spacing.m)
+
+            Divider().background(DoomTheme.separator)
+
+            // Navigation Items List
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 3) {
+                    ForEach(MainWindowModel.ControlCenterSection.sidebarSections) { section in
+                        sidebarItemButton(for: section)
+                    }
+                }
+                .padding(.vertical, DoomTheme.Spacing.s)
+                .padding(.horizontal, model.isSidebarExpanded ? 8 : 4)
+            }
+
+            Spacer()
+
+            Divider().background(DoomTheme.separator)
+
+            // Sidebar Footer: Version & Collapse Toggle
+            HStack {
+                if model.isSidebarExpanded {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("DOOM v1.0")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DoomTheme.textTertiary)
+                        Text("CYBER OS")
+                            .font(.system(size: 8, weight: .medium, design: .monospaced))
+                            .foregroundStyle(DoomTheme.steel)
+                    }
+                    .transition(.opacity)
+                }
+
+                Spacer()
+
+                Button(action: {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                        model.toggleSidebar()
+                    }
+                }) {
+                    Image(systemName: model.isSidebarExpanded ? "sidebar.left" : "sidebar.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DoomTheme.textSecondary)
+                        .frame(width: 26, height: 26)
+                        .background(DoomTheme.control.opacity(0.6))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .help(model.isSidebarExpanded ? "Collapse Sidebar" : "Expand Sidebar")
+                .accessibilityLabel(model.isSidebarExpanded ? "Collapse Sidebar" : "Expand Sidebar")
+            }
+            .padding(.horizontal, model.isSidebarExpanded ? DoomTheme.Spacing.m : 8)
+            .padding(.vertical, DoomTheme.Spacing.s)
         }
-        .background(DoomTheme.surface.opacity(0.4))
+        .frame(width: model.isSidebarExpanded ? 190 : 54)
+        .background(DoomTheme.toolbarBackground)
+    }
+
+    private func sidebarItemButton(for section: MainWindowModel.ControlCenterSection) -> some View {
+        let isSelected = (model.selectedSection == section)
+
+        return Button(action: {
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                model.setControlCenterSection(section)
+            }
+        }) {
+            HStack(spacing: DoomTheme.Spacing.s) {
+                // Active indicator bar
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(isSelected ? Color(red: 0.06, green: 0.72, blue: 0.51) : Color.clear)
+                    .frame(width: 3, height: 16)
+
+                Image(systemName: section.iconName)
+                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                    .foregroundStyle(isSelected ? Color(red: 0.06, green: 0.72, blue: 0.51) : DoomTheme.textSecondary)
+                    .frame(width: 18)
+
+                if model.isSidebarExpanded {
+                    Text(section.rawValue)
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? DoomTheme.textPrimary : DoomTheme.textSecondary)
+                        .lineLimit(1)
+                    Spacer()
+                }
+            }
+            .padding(.vertical, 6)
+            .padding(.trailing, model.isSidebarExpanded ? 8 : 0)
+            .background(
+                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
+                    .fill(isSelected ? DoomTheme.accent.opacity(0.12) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DoomTheme.controlRadius)
+                    .stroke(isSelected ? DoomTheme.accent.opacity(0.3) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(section.rawValue)
+        .accessibilityLabel(section.rawValue)
+    }
+
+    // MARK: - Minimal Cyber Top Header
+
+    private var cyberTopHeader: some View {
+        HStack(spacing: DoomTheme.Spacing.m) {
+            // Breadcrumbs / Section Title
+            HStack(spacing: 6) {
+                Text("//")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomTheme.steel)
+
+                Text("DOOM")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomTheme.textTertiary)
+
+                Text("/")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomTheme.steel)
+
+                Text(model.selectedSection.rawValue.uppercased())
+                    .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(DoomTheme.metal)
+            }
+
+            Spacer()
+
+            // Active Provider Pill
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color(red: 0.06, green: 0.72, blue: 0.51))
+                    .frame(width: 6, height: 6)
+
+                Text(model.activeProviderID.displayName.uppercased())
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomTheme.textPrimary)
+
+                if model.isFailoverEnabled {
+                    Text("· AUTO-FAILOVER")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(DoomTheme.accentText)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(DoomTheme.surface.opacity(0.85))
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1)
+            )
+
+            // Theme Switcher Button
+            Button(action: {
+                let nextTheme: AppTheme = (model.appTheme == .dark ? .light : .dark)
+                model.setTheme(nextTheme)
+            }) {
+                Image(systemName: model.appTheme == .dark ? "sun.max.fill" : "moon.stars.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DoomTheme.textSecondary)
+                    .frame(width: 26, height: 26)
+                    .background(DoomTheme.surface)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help("Toggle Theme (\(model.appTheme == .dark ? "Light" : "Dark"))")
+            .accessibilityLabel("Toggle Theme")
+
+            // Settings Shortcut Button
+            Button(action: {
+                model.setControlCenterSection(.settings)
+            }) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DoomTheme.textSecondary)
+                    .frame(width: 26, height: 26)
+                    .background(DoomTheme.surface)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(DoomTheme.steel.opacity(0.3), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help("Open Settings")
+            .accessibilityLabel("Open Settings")
+        }
+        .padding(.horizontal, DoomTheme.Spacing.l)
+        .padding(.vertical, 8)
+        .background(DoomTheme.toolbarBackground)
     }
 
     private var statusBadge: some View {
