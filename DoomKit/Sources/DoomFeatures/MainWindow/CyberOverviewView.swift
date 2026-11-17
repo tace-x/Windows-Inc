@@ -1,8 +1,8 @@
 import SwiftUI
 import DoomCore
 
-/// Complete Cinematic Cyber Intelligence Dashboard for DOOM OS,
-/// meticulously composed to match the reference interface.
+/// Complete Carbon Black & Emerald Overview Dashboard for DOOM OS,
+/// rebuilt to visually match the exact reference specification.
 @MainActor
 public struct CyberOverviewView: View {
     @Bindable public var model: MainWindowModel
@@ -13,10 +13,10 @@ public struct CyberOverviewView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            // 1. Centerpiece: Holographic AI Core & Stage
-            centralStageHUD
+            // 1. Intelligence Engine Hero Card
+            intelligenceEngineHeroCard
 
-            // 2. Horizontal Provider Routing Pipeline
+            // 2. Active Primary Provider Routing Pipeline
             ProviderPriorityPipelineView(model: model)
 
             // 3. Five Metrics Cards
@@ -25,129 +25,200 @@ public struct CyberOverviewView: View {
             // 4. Quick Access Commands
             quickAccessCommandsSection
 
-            // 5. Recent Operational Activity with Holographic Waveform
+            // 5. Recent Operational Activity with Emerald Waveform
             recentOperationalActivitySection
         }
     }
 
-    // MARK: - 1. Centerpiece: Holographic Stage HUD
+    // MARK: - 1. Intelligence Engine Hero Card
 
-    private var centralStageHUD: some View {
-        HStack(alignment: .center) {
-            // Left Column: DOOM Intelligence Engine & Waveform
-            VStack(alignment: .leading, spacing: 6) {
-                Text(DoomBrand.name)
-                    .font(.system(size: 26, weight: .black, design: .monospaced))
-                    .tracking(3.5)
-                    .foregroundStyle(Color.white)
+    private var intelligenceEngineHeroCard: some View {
+        let unconfiguredCount = ProviderID.allCases.filter { model.providerStates[$0]?.hasKey != true }.count
 
-                Text("INTELLIGENCE ENGINE")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(2.0)
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+        return ZStack {
+            // Flowing Emerald Waveform Background
+            EmeraldWaveformView(height: 120, baselineRatio: 0.52, amplitudeScale: 1.0, waveCount: 4)
+                .padding(.horizontal, 40)
+                .allowsHitTesting(false)
 
-                // Horizontal ECG/pulse accent line
-                HStack(spacing: 0) {
-                    Rectangle()
-                        .fill(DoomCyberTheme.electricCyan.opacity(0.4))
-                        .frame(width: 40, height: 1.5)
+            HStack(alignment: .center) {
+                // Left Column: Intelligence Engine Title, Subtitle, & Pulse Line
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Intelligence Engine")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-                    // Small pulse wave
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: 7.5))
-                        path.addLine(to: CGPoint(x: 10, y: 7.5))
-                        path.addLine(to: CGPoint(x: 15, y: 0))
-                        path.addLine(to: CGPoint(x: 22, y: 15))
-                        path.addLine(to: CGPoint(x: 28, y: 7.5))
-                        path.addLine(to: CGPoint(x: 40, y: 7.5))
+                    Text("Multi-Provider AI Orchestration\nwith Automatic Failover")
+                        .font(.system(size: 11.5, weight: .regular))
+                        .lineSpacing(2.5)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+
+                    // Emerald Pulse Line
+                    emeraldPulseLine
+                        .padding(.top, 4)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Spacer()
+
+                // Right Column: System Status & Attention Needed Badge
+                VStack(alignment: .trailing, spacing: 8) {
+                    Text("System Status")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
+
+                    if unconfiguredCount > 0 {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(DoomCarbonEmeraldTheme.warning)
+
+                            Text("Attention Needed")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                        }
+
+                        Button(action: {
+                            model.setControlCenterSection(.providers)
+                        }) {
+                            HStack(spacing: 8) {
+                                Text("\(unconfiguredCount)")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(Color.black)
+                                    .frame(width: 18, height: 18)
+                                    .background(DoomCarbonEmeraldTheme.primaryEmerald)
+                                    .clipShape(RoundedRectangle(cornerRadius: 4))
+
+                                Text(unconfiguredCount == 1 ? "provider needs configuration" : "providers need configuration")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(DoomCarbonEmeraldTheme.secondaryBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .help("Configure AI Providers")
+                    } else {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                            Text("Operational")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                        }
+
+                        Button(action: {
+                            model.setControlCenterSection(.providers)
+                        }) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Color.black)
+                                    .frame(width: 18, height: 18)
+                                    .background(DoomCarbonEmeraldTheme.primaryEmerald)
+                                    .clipShape(RoundedRectangle(cornerRadius: 4))
+
+                                Text("all providers configured")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(DoomCarbonEmeraldTheme.secondaryBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .help("Manage Providers")
                     }
-                    .stroke(DoomCyberTheme.electricCyan, lineWidth: 1.5)
-                    .frame(width: 40, height: 15)
-
-                    Rectangle()
-                        .fill(DoomCyberTheme.electricCyan.opacity(0.4))
-                        .frame(width: 50, height: 1.5)
                 }
-                .padding(.top, 4)
+                .frame(alignment: .trailing)
             }
-            .frame(width: 220, alignment: .leading)
-            .padding(.leading, 16)
-
-            Spacer()
-
-            // Center Column: Rotating Holographic Core with Pedestal Rings
-            HolographicIntelligenceCoreView(diameter: 165)
-                .padding(.vertical, 8)
-
-            Spacer()
-
-            // Right Column: System Status
-            VStack(alignment: .trailing, spacing: 6) {
-                Text("SYSTEM STATUS")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(1.8)
-                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
-
-                Text(model.status == .ready ? "OPERATIONAL" : "ATTENTION NEEDED")
-                    .font(.system(size: 19, weight: .black, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(
-                        model.status == .ready
-                            ? DoomCyberTheme.operationalEmerald
-                            : DoomCyberTheme.standbyAmber
-                    )
-                    .shadow(
-                        color: (model.status == .ready ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber).opacity(0.6),
-                        radius: 8
-                    )
-
-                // Cyan horizontal status bar with terminal tick
-                HStack(spacing: 2) {
-                    Rectangle()
-                        .fill(DoomCyberTheme.electricCyan.opacity(0.3))
-                        .frame(width: 80, height: 1.5)
-                    Rectangle()
-                        .fill(DoomCyberTheme.electricCyan)
-                        .frame(width: 30, height: 1.5)
-                }
-                .padding(.top, 4)
-            }
-            .frame(width: 220, alignment: .trailing)
-            .padding(.trailing, 16)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 10)
-        .holographicCard(cornerRadius: 12, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+        .background(DoomCarbonEmeraldTheme.cardSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+        )
+    }
+
+    // MARK: - Small Emerald Pulse Line
+
+    private var emeraldPulseLine: some View {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.6))
+                .frame(width: 34, height: 1.5)
+
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 7))
+                path.addLine(to: CGPoint(x: 8, y: 7))
+                path.addLine(to: CGPoint(x: 12, y: 1))
+                path.addLine(to: CGPoint(x: 18, y: 13))
+                path.addLine(to: CGPoint(x: 23, y: 4))
+                path.addLine(to: CGPoint(x: 27, y: 7))
+                path.addLine(to: CGPoint(x: 35, y: 7))
+            }
+            .stroke(DoomCarbonEmeraldTheme.primaryEmerald, lineWidth: 1.8)
+            .frame(width: 35, height: 14)
+            .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.8), radius: 3)
+
+            Rectangle()
+                .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.4))
+                .frame(width: 44, height: 1.5)
+        }
     }
 
     // MARK: - 4. Quick Access Commands
 
     private var quickAccessCommandsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+            // Header: "▶ Quick Access Commands"
+            HStack(spacing: 6) {
+                Image(systemName: "arrowtriangle.right.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Text("QUICK ACCESS COMMANDS")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                Text("Quick Access Commands")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
             }
             .padding(.leading, 2)
 
             HStack(spacing: 12) {
                 quickAccessButton(
                     title: "Manage Providers",
-                    icon: "server.rack",
+                    icon: "cylinder.split.1x2",
                     section: .providers,
                     isHighlighted: true
                 )
 
                 quickAccessButton(
                     title: "Model Library",
-                    icon: "cube.fill",
+                    icon: "cube",
                     section: .modelLibrary,
                     isHighlighted: false
                 )
@@ -202,98 +273,91 @@ public struct CyberOverviewView: View {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                    Text("RECENT OPERATIONAL ACTIVITY")
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                        .tracking(1.5)
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                    Text("Recent Operational Activity")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                 }
 
                 Spacer()
 
                 HStack(spacing: 5) {
                     Image(systemName: "lock.fill")
-                        .font(.system(size: 9))
-                    Text("STRICT PRIVACY: TELEMETRY ONLY")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                    Text("Strict Privacy: Telemetry Only")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                 }
-                .foregroundStyle(DoomCyberTheme.electricCyan)
             }
 
-            // Body Container with Holographic 3D Waveform Mesh
-            ZStack {
-                // Background Holographic Undulating Waveform
-                HolographicWaveformView(height: 85, isTransmitting: true)
-                    .padding(.horizontal, 24)
+            // Body Card Container with Emerald Waves
+            ZStack(alignment: .bottom) {
+                // Emerald Wave Curves at bottom
+                EmeraldWaveformView(height: 55, baselineRatio: 0.75, amplitudeScale: 0.8, waveCount: 3)
+                    .allowsHitTesting(false)
 
-                // Left & Right Cyber HUD Bracket Accents
-                HStack {
-                    Text("[")
-                        .font(.system(size: 32, weight: .ultraLight, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.electricCyan.opacity(0.6))
-                        .padding(.leading, 12)
-
-                    Spacer()
-
-                    Text("]")
-                        .font(.system(size: 32, weight: .ultraLight, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.electricCyan.opacity(0.6))
-                        .padding(.trailing, 12)
-                }
-
-                // Centered Message or Real Telemetry Overlay
-                if model.recentRoutingEvents.isEmpty {
-                    VStack(spacing: 4) {
+                // Message or real telemetry
+                VStack(spacing: 4) {
+                    if model.recentRoutingEvents.isEmpty {
                         Text("No operational telemetry recorded yet.")
-                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.white)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                         Text("Routing decisions, latency records, and failover actions will appear here in real-time.")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
-                    }
-                } else {
-                    HStack(spacing: 12) {
-                        ForEach(model.recentRoutingEvents.prefix(4)) { event in
-                            let providerName = event.winningProvider?.displayName ?? event.initialProvider.displayName
-                            let latencyMs = Int(event.durationSeconds * 1000)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
+                    } else {
+                        HStack(spacing: 12) {
+                            ForEach(model.recentRoutingEvents.prefix(4)) { event in
+                                let providerName = event.winningProvider?.displayName ?? event.initialProvider.displayName
+                                let latencyMs = Int(event.durationSeconds * 1000)
 
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(event.isSuccess ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.errorCrimson)
-                                    .frame(width: 6, height: 6)
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(event.isSuccess ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.error)
+                                        .frame(width: 6, height: 6)
 
-                                Text(providerName.uppercased())
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(Color.white)
+                                    Text(providerName)
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-                                Text("\(latencyMs)ms")
-                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(DoomCyberTheme.icyBlue)
+                                    Text("\(latencyMs)ms")
+                                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(DoomCarbonEmeraldTheme.elevatedSurface)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                                )
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(DoomCyberTheme.darkGraphite.opacity(0.85))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4)
-                                    .stroke(DoomCyberTheme.electricCyan.opacity(0.25), lineWidth: 1)
-                            )
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, 20)
             }
-            .frame(height: 95)
+            .frame(height: 105)
             .frame(maxWidth: .infinity)
+            .background(DoomCarbonEmeraldTheme.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+            )
         }
-        .padding(14)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
     }
 }
 
-/// A futuristic quick access command button with hover illumination.
+/// A quick access command button matching the reference interface:
+/// Prominent highlighted button in solid emerald green, companion buttons in dark charcoal with fine border.
 private struct QuickCommandButton: View {
     let title: String
     let icon: String
@@ -306,51 +370,60 @@ private struct QuickCommandButton: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(
-                        isHighlighted || isHovered
-                            ? DoomCyberTheme.electricCyan
-                            : DoomCyberTheme.restrainedSilver
-                    )
-                    .shadow(
-                        color: (isHighlighted || isHovered) ? DoomCyberTheme.electricCyan.opacity(0.8) : Color.clear,
-                        radius: 5
+                        isHighlighted
+                            ? Color.white
+                            : (isHovered ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.secondaryText)
                     )
 
                 Text(title)
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(
-                        isHighlighted || isHovered
+                        isHighlighted
                             ? Color.white
-                            : DoomCyberTheme.restrainedSilver
+                            : (isHovered ? DoomCarbonEmeraldTheme.primaryText : DoomCarbonEmeraldTheme.primaryText)
                     )
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 54)
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(
                         isHighlighted
-                            ? DoomCyberTheme.elevatedGraphite.opacity(0.95)
-                            : (isHovered ? DoomCyberTheme.elevatedGraphite.opacity(0.8) : DoomCyberTheme.darkGraphite.opacity(0.75))
+                            ? LinearGradient(
+                                colors: [
+                                    DoomCarbonEmeraldTheme.primaryEmerald,
+                                    Color(red: 0x00 / 255.0, green: 0x9E / 255.0, blue: 0x5E / 255.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            : LinearGradient(
+                                colors: [
+                                    isHovered ? DoomCarbonEmeraldTheme.elevatedSurface : DoomCarbonEmeraldTheme.cardSurface,
+                                    isHovered ? DoomCarbonEmeraldTheme.elevatedSurface : DoomCarbonEmeraldTheme.cardSurface
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
                     .stroke(
                         isHighlighted
-                            ? DoomCyberTheme.electricCyan
-                            : (isHovered ? DoomCyberTheme.electricCyan.opacity(0.75) : DoomCyberTheme.electricCyan.opacity(0.2)),
+                            ? DoomCarbonEmeraldTheme.brightEmerald
+                            : (isHovered ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.6) : DoomCarbonEmeraldTheme.border),
                         lineWidth: isHighlighted ? 1.5 : 1
                     )
             )
             .shadow(
-                color: isHighlighted ? DoomCyberTheme.electricCyan.opacity(0.35) : Color.clear,
+                color: isHighlighted ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.35) : Color.clear,
                 radius: 8
             )
-            .scaleEffect(isHovered ? 1.02 : 1.0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: isHovered)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering in

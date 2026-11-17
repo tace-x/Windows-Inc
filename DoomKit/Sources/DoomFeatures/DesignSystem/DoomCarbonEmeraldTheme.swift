@@ -11,14 +11,14 @@ public enum DoomCarbonEmeraldTheme {
     /// Primary background: #080A09 (Deep carbon black)
     public static let primaryBackground = Color(red: 0x08 / 255.0, green: 0x0A / 255.0, blue: 0x09 / 255.0)
 
-    /// Secondary background: #101312 (Near-black surfaces / headers)
-    public static let secondaryBackground = Color(red: 0x10 / 255.0, green: 0x13 / 255.0, blue: 0x12 / 255.0)
+    /// Sidebar / Secondary background: #101211 (Near-black surfaces / headers)
+    public static let secondaryBackground = Color(red: 0x10 / 255.0, green: 0x12 / 255.0, blue: 0x11 / 255.0)
 
-    /// Card surface: #151918 (Dark graphite cards)
-    public static let cardSurface = Color(red: 0x15 / 255.0, green: 0x19 / 255.0, blue: 0x18 / 255.0)
+    /// Primary card surface: #141715 (Dark graphite cards)
+    public static let cardSurface = Color(red: 0x14 / 255.0, green: 0x17 / 255.0, blue: 0x15 / 255.0)
 
-    /// Elevated surface: #1B201E (Interactive items, keycaps, hover states)
-    public static let elevatedSurface = Color(red: 0x1B / 255.0, green: 0x20 / 255.0, blue: 0x1E / 255.0)
+    /// Elevated card surface: #191E1B (Interactive items, keycaps, hover states)
+    public static let elevatedSurface = Color(red: 0x19 / 255.0, green: 0x1E / 255.0, blue: 0x1B / 255.0)
 
     /// Elevated hover: #232A27
     public static let elevatedHover = Color(red: 0x23 / 255.0, green: 0x2A / 255.0, blue: 0x27 / 255.0)
@@ -32,11 +32,11 @@ public enum DoomCarbonEmeraldTheme {
     /// Primary text: #F5F7F6 (High-contrast clean typography)
     public static let primaryText = Color(red: 0xF5 / 255.0, green: 0xF7 / 255.0, blue: 0xF6 / 255.0)
 
-    /// Secondary text: #9BA49F (Refined readable secondary labels)
-    public static let secondaryText = Color(red: 0x9B / 255.0, green: 0xA4 / 255.0, blue: 0x9F / 255.0)
+    /// Secondary text: #A0A8A3 (Refined readable secondary labels)
+    public static let secondaryText = Color(red: 0xA0 / 255.0, green: 0xA8 / 255.0, blue: 0xA3 / 255.0)
 
-    /// Muted text: #69736D (Timestamps, metadata, footnotes)
-    public static let mutedText = Color(red: 0x69 / 255.0, green: 0x73 / 255.0, blue: 0x6D / 255.0)
+    /// Muted text: #707A73 (Timestamps, metadata, footnotes)
+    public static let mutedText = Color(red: 0x70 / 255.0, green: 0x7A / 255.0, blue: 0x73 / 255.0)
 
     /// Border: #292F2C (Fine, subtle edge definition)
     public static let border = Color(red: 0x29 / 255.0, green: 0x2F / 255.0, blue: 0x2C / 255.0)
