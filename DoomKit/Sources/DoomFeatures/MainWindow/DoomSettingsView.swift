@@ -279,12 +279,97 @@ public struct DoomSettingsView: View {
                 .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
             VStack(spacing: DoomTheme.Spacing.s) {
-                HStack {
+                // 1. Window Sharing Protection (Privacy Mode) Toggle
+                Toggle(isOn: Binding(
+                    get: { model.isPrivacyModeEnabled },
+                    set: { model.setPrivacyMode($0) }
+                )) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Window Sharing Protection")
+                        Text("Window Sharing Protection (Privacy Mode)")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
-                        Text("Hides floating assistant windows during ScreenCapture and screen shares.")
+                        Text("Excludes floating assistant overlay from screen shares, QuickTime, and display capture streams (via window exclusion mode .none).")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                // 2. Hide Overlay Locally While Sharing Fallback Toggle
+                Toggle(isOn: Binding(
+                    get: { model.privacyState.hideLocallyFallbackEnabled },
+                    set: { model.setHideLocallyFallback($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hide Overlay Locally While Sharing")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                        Text("Automatically hides the overlay from your local display when active screen recording is detected as an extra precaution.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                // 3. Self-Test & Verification Row
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Display Exclusion Verification")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                        if let testResult = model.privacyState.selfTestResult {
+                            switch testResult {
+                            case .passed(let api, _):
+                                HStack(spacing: 4) {
+                                    Circle().fill(DoomCarbonEmeraldTheme.primaryEmerald).frame(width: 6, height: 6)
+                                    Text("Self-test passed via \(api). Exclusion active.")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+                                }
+                            case .failed(let api, _):
+                                HStack(spacing: 4) {
+                                    Circle().fill(DoomCarbonEmeraldTheme.error).frame(width: 6, height: 6)
+                                    Text("Self-test failed via \(api). Check macOS permissions.")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.error)
+                                }
+                            }
+                        } else {
+                            Text("Run a local capture test to verify whether the overlay is excluded.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                        }
+                    }
+
+                    Spacer()
+
+                    CyberButton(
+                        title: model.isSelfTesting ? "RUNNING TEST…" : "TEST EXCLUSION",
+                        icon: model.isSelfTesting ? "hourglass" : "shield.lefthalf.filled",
+                        style: .secondary
+                    ) {
+                        Task {
+                            await model.runSelfTest()
+                        }
+                    }
+                    .disabled(model.isSelfTesting)
+                }
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                // 4. Privacy Notice & Architecture
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Privacy Notice & Architecture")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                        Text("Review how DOOM handles your text selections, API calls, and local memory security.")
                             .font(.system(size: 11))
                             .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }

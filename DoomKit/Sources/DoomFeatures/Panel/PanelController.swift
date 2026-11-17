@@ -8,7 +8,13 @@ import DoomCore
 public final class PanelController: NSObject, NSWindowDelegate {
     public private(set) var panel: DoomPanel?
     @ObservationIgnored private var hostingView: NSHostingView<PanelView>?
-    public private(set) var isVisible: Bool = false
+    public private(set) var isVisible: Bool = false {
+        didSet {
+            if oldValue != isVisible {
+                onVisibilityChangedHandler?(isVisible)
+            }
+        }
+    }
     public private(set) var visibility: LocalOverlayVisibility = .hiddenByUser
     public var userOrigin: CGPoint?
 
@@ -43,6 +49,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public var onOpenSettingsHandler: (() -> Void)?
     public var onReviewPrivacyHandler: (() -> Void)?
     public var onPrivacyModeChange: ((Bool) -> Void)?
+    public var onVisibilityChangedHandler: ((Bool) -> Void)?
     public var onOpenInSafariHandler: (() -> Void)?
     public var onModeChangedHandler: ((PanelMode) -> Void)?
     public var onThemeChangedHandler: ((AppTheme) -> Void)?

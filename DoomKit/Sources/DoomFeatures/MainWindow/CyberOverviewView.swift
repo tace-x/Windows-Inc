@@ -1,5 +1,8 @@
 import SwiftUI
 import DoomCore
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Complete Carbon Black & Emerald Overview Dashboard for DOOM OS,
 /// rebuilt to visually match the exact reference specification.
@@ -25,7 +28,10 @@ public struct CyberOverviewView: View {
             // 4. Quick Access Commands
             quickAccessCommandsSection
 
-            // 5. Recent Operational Activity with Emerald Waveform
+            // 5. Screen Sharing & Privacy Controls
+            screenSharingAndPrivacySection
+
+            // 6. Recent Operational Activity with Emerald Waveform
             recentOperationalActivitySection
         }
     }
@@ -271,7 +277,281 @@ public struct CyberOverviewView: View {
         )
     }
 
-    // MARK: - 5. Recent Operational Activity
+    // MARK: - 5. Screen Sharing & Privacy Card
+
+    private var screenSharingAndPrivacySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Header Bar
+            HStack(spacing: 8) {
+                Image(systemName: "eye.slash.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                Text("SCREEN SHARING & PRIVACY")
+                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+
+                Spacer()
+
+                // Privacy Mode Status Badge
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(model.isPrivacyModeEnabled ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning)
+                        .frame(width: 6, height: 6)
+                        .shadow(
+                            color: (model.isPrivacyModeEnabled ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning).opacity(0.8),
+                            radius: 3
+                        )
+
+                    Text(model.isPrivacyModeEnabled ? "EXCLUSION ACTIVE (.none)" : "STANDARD SHARING (.readOnly)")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(model.isPrivacyModeEnabled ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(DoomCarbonEmeraldTheme.secondaryBackground)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(
+                            (model.isPrivacyModeEnabled ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning).opacity(0.35),
+                            lineWidth: 1
+                        )
+                )
+            }
+            .padding(.leading, 2)
+
+            // Body Container
+            VStack(alignment: .leading, spacing: 12) {
+                // Status Indicators Grid (4 items)
+                HStack(spacing: 12) {
+                    // 1. Screen Sharing Status
+                    privacyStatusPill(
+                        icon: "display.2",
+                        title: "Screen Sharing",
+                        statusText: "Status unavailable",
+                        description: "macOS hides active sharing sessions",
+                        indicatorColor: DoomCarbonEmeraldTheme.warning
+                    )
+
+                    // 2. Screen Recording Status
+                    let isScreenCaptureAuthorized: Bool = {
+                        #if canImport(CoreGraphics)
+                        return CGPreflightScreenCaptureAccess()
+                        #else
+                        return false
+                        #endif
+                    }()
+
+                    privacyStatusPill(
+                        icon: "record.circle",
+                        title: "Screen Recording",
+                        statusText: isScreenCaptureAuthorized ? "Permission Authorized" : "Not Authorized",
+                        description: isScreenCaptureAuthorized ? "Capture permission granted" : "Status unavailable / optional",
+                        indicatorColor: isScreenCaptureAuthorized ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning
+                    )
+
+                    // 3. Floating Panel Visibility Status
+                    privacyStatusPill(
+                        icon: "macwindow",
+                        title: "Panel Visibility",
+                        statusText: model.isPanelVisible ? "Visible on Screen" : "Hidden / Closed",
+                        description: model.isPanelVisible ? "Ready for queries & hotkeys" : "Preserved in memory",
+                        indicatorColor: model.isPanelVisible ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText
+                    )
+
+                    // 4. Current Privacy Mode
+                    privacyStatusPill(
+                        icon: "lock.shield",
+                        title: "Privacy Mode",
+                        statusText: model.isPrivacyModeEnabled ? "Window Excluded" : "Sharing Allowed",
+                        description: model.isPrivacyModeEnabled ? "Window excluded from capture" : "Standard capture allowed",
+                        indicatorColor: model.isPrivacyModeEnabled ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning
+                    )
+                }
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                // Controls & Actions Row
+                HStack(spacing: 12) {
+                    // Hide Overlay from Capture (Privacy Mode Toggle)
+                    Toggle(isOn: Binding(
+                        get: { model.isPrivacyModeEnabled },
+                        set: { model.setPrivacyMode($0) }
+                    )) {
+                        HStack(spacing: 6) {
+                            Image(systemName: model.isPrivacyModeEnabled ? "shield.fill" : "shield.slash")
+                                .font(.system(size: 13))
+                                .foregroundStyle(model.isPrivacyModeEnabled ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.secondaryText)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Hide Overlay from Capture")
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+
+                                Text("Excludes assistant window from screen recording and capture streams")
+                                    .font(.system(size: 9.5))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
+                            }
+                        }
+                    }
+                    .toggleStyle(.switch)
+                    .tint(DoomCarbonEmeraldTheme.primaryEmerald)
+                    .controlSize(.small)
+
+                    Spacer()
+
+                    // Action Button: Close Floating Panel
+                    Button(action: {
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            model.closeFloatingPanel()
+                        }
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "xmark.circle")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("Close Floating Panel")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .foregroundStyle(model.isPanelVisible ? DoomCarbonEmeraldTheme.primaryText : DoomCarbonEmeraldTheme.mutedText)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(DoomCarbonEmeraldTheme.elevatedSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!model.isPanelVisible)
+                    .help("Close the floating panel without losing conversation or web session")
+
+                    // Action Button: Reopen Floating Panel
+                    Button(action: {
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            model.reopenFloatingPanel()
+                        }
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 10, weight: .bold))
+                            Text("Reopen Floating Panel")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .foregroundStyle(Color.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            LinearGradient(
+                                colors: [
+                                    DoomCarbonEmeraldTheme.primaryEmerald,
+                                    DoomCarbonEmeraldTheme.brightEmerald
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.4), radius: 4)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isPanelVisible)
+                    .opacity(model.isPanelVisible ? 0.45 : 1.0)
+                    .help("Reopen floating panel preserving size, position, and Gemini web session")
+
+                    // Action Button: Privacy Settings
+                    Button(action: {
+                        model.setControlCenterSection(.settings)
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 11))
+                            Text("Privacy Settings")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(DoomCarbonEmeraldTheme.secondaryBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open detailed Privacy configuration, sharing method, and verification")
+                }
+
+                // API Capabilities and Limitations Explanatory Note
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+
+                    Text("macOS API Notice: Privacy Mode excludes the overlay window from WindowServer and system screen capture streams using documented AppKit window sharing exclusion (.none). Does not conceal against display-level hardware capture.")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(DoomCarbonEmeraldTheme.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+            )
+        }
+    }
+
+    private func privacyStatusPill(
+        icon: String,
+        title: String,
+        statusText: String,
+        description: String,
+        indicatorColor: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+
+                Text(title)
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+
+                Spacer()
+
+                Circle()
+                    .fill(indicatorColor)
+                    .frame(width: 6, height: 6)
+                    .shadow(color: indicatorColor.opacity(0.8), radius: 2)
+            }
+
+            Text(statusText)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(indicatorColor)
+                .lineLimit(1)
+
+            Text(description)
+                .font(.system(size: 9))
+                .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(DoomCarbonEmeraldTheme.secondaryBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+        )
+    }
+
+    // MARK: - 6. Recent Operational Activity
 
     private var recentOperationalActivitySection: some View {
         VStack(alignment: .leading, spacing: 10) {

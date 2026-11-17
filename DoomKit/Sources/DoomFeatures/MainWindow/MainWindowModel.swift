@@ -91,6 +91,11 @@ public final class MainWindowModel {
         // Phase 5 additions: Permission Control Center
         public let permissionResetManager: (any PermissionResetting)?
 
+        // Floating panel management
+        public let showFloatingPanelAction: (@MainActor () -> Void)?
+        public let hideFloatingPanelAction: (@MainActor () -> Void)?
+        public let isPanelVisibleProvider: (@MainActor () -> Bool)?
+
         public init(
             permissions: any PermissionChecking,
             preferences: any PreferencesStoring,
@@ -130,7 +135,10 @@ public final class MainWindowModel {
             runDiagnosticsAction: (@Sendable () async -> DiagnosticsReport)? = nil,
             setThemeAction: (@MainActor (AppTheme) -> Void)? = nil,
             resetLayoutAction: (@MainActor () -> Void)? = nil,
-            permissionResetManager: (any PermissionResetting)? = nil
+            permissionResetManager: (any PermissionResetting)? = nil,
+            showFloatingPanelAction: (@MainActor () -> Void)? = nil,
+            hideFloatingPanelAction: (@MainActor () -> Void)? = nil,
+            isPanelVisibleProvider: (@MainActor () -> Bool)? = nil
         ) {
             self.permissions = permissions
             self.preferences = preferences
@@ -147,6 +155,9 @@ public final class MainWindowModel {
             self.setThemeAction = setThemeAction
             self.resetLayoutAction = resetLayoutAction
             self.permissionResetManager = permissionResetManager
+            self.showFloatingPanelAction = showFloatingPanelAction
+            self.hideFloatingPanelAction = hideFloatingPanelAction
+            self.isPanelVisibleProvider = isPanelVisibleProvider
 
             self.providerKeyStatusProvider = providerKeyStatusProvider ?? { provider in
                 if provider == .gemini {
@@ -256,6 +267,7 @@ public final class MainWindowModel {
     public var panelTheme: AppTheme = .dark
     public var appTheme: AppTheme = .dark
     public var restorePanelLayout: Bool = true
+    public var isPanelVisible: Bool = false
 
     // AI Control Center Section
     public enum ControlCenterSection: String, CaseIterable, Identifiable, Sendable {
@@ -380,6 +392,7 @@ public final class MainWindowModel {
         self.panelTheme = dependencies.preferences.panelTheme
         self.appTheme = dependencies.preferences.panelTheme
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
+        self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
 
         var initialStates: [ProviderID: ProviderCardState] = [:]
         for provider in ProviderID.allCases {
@@ -430,6 +443,7 @@ public final class MainWindowModel {
         self.panelTheme = dependencies.preferences.panelTheme
         self.appTheme = dependencies.preferences.panelTheme
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
+        self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
         self.privacyState.windowExclusionApplied = currentPrivacy
@@ -984,6 +998,24 @@ public final class MainWindowModel {
 
     public func resetLayout() {
         resetPanelLayout()
+    }
+
+    public func closeFloatingPanel() {
+        dependencies.hideFloatingPanelAction?()
+        self.isPanelVisible = false
+    }
+
+    public func reopenFloatingPanel() {
+        dependencies.showFloatingPanelAction?()
+        self.isPanelVisible = true
+    }
+
+    public func toggleFloatingPanel() {
+        if isPanelVisible {
+            closeFloatingPanel()
+        } else {
+            reopenFloatingPanel()
+        }
     }
 
     public func updateAutonomousLimits(_ limits: TaskPlanLimits) {

@@ -567,7 +567,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             permissionResetManager: PermissionResetManager(
                 bundleID: loadedContext.configuration.bundleIdentifier,
                 permissionChecker: perms
-            )
+            ),
+            showFloatingPanelAction: { [weak controller] in
+                controller?.show(deliberateUserAction: true)
+            },
+            hideFloatingPanelAction: { [weak controller] in
+                controller?.hide()
+            },
+            isPanelVisibleProvider: { [weak controller] in
+                controller?.isVisible ?? false
+            }
         )
 
         self.mainWindowModel = MainWindowModel(context: loadedContext, dependencies: dependencies)
@@ -593,6 +602,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if self.mainWindowModel.isPrivacyModeEnabled != enabled {
                 self.mainWindowModel.isPrivacyModeEnabled = enabled
             }
+        }
+        controller.onVisibilityChangedHandler = { [weak self] isVisible in
+            self?.mainWindowModel.isPanelVisible = isVisible
         }
     }
 
