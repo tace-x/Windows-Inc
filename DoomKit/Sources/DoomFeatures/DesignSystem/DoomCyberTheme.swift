@@ -113,7 +113,7 @@ public struct HolographicCardModifier: ViewModifier {
     public init(
         cornerRadius: CGFloat = 10,
         isHovered: Bool = false,
-        accentColor: Color = DoomCyberTheme.electricCyan
+        accentColor: Color = DoomCarbonEmeraldTheme.primaryEmerald
     ) {
         self.cornerRadius = cornerRadius
         self.isHovered = isHovered
@@ -124,26 +124,18 @@ public struct HolographicCardModifier: ViewModifier {
         content
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(DoomCyberTheme.cardSurfaceGradient)
+                    .fill(DoomCarbonEmeraldTheme.cardSurface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .stroke(
-                        isHovered ? accentColor.opacity(0.85) : accentColor.opacity(0.35),
+                        isHovered ? accentColor.opacity(0.85) : DoomCarbonEmeraldTheme.border,
                         lineWidth: isHovered ? 1.5 : 1
                     )
             )
-            .overlay(
-                TechCornerBracketShape(bracketLength: 8, bracketWidth: 1.5)
-                    .stroke(
-                        isHovered ? accentColor : accentColor.opacity(0.65),
-                        lineWidth: 1.5
-                    )
-                    .padding(0.5)
-            )
             .shadow(
-                color: isHovered ? accentColor.opacity(0.30) : accentColor.opacity(0.08),
-                radius: isHovered ? 12 : 6,
+                color: isHovered ? accentColor.opacity(0.20) : Color.black.opacity(0.25),
+                radius: isHovered ? 8 : 4,
                 x: 0,
                 y: isHovered ? 2 : 1
             )
@@ -154,7 +146,7 @@ public extension View {
     func holographicCard(
         cornerRadius: CGFloat = 10,
         isHovered: Bool = false,
-        accentColor: Color = DoomCyberTheme.electricCyan
+        accentColor: Color = DoomCarbonEmeraldTheme.primaryEmerald
     ) -> some View {
         self.modifier(HolographicCardModifier(cornerRadius: cornerRadius, isHovered: isHovered, accentColor: accentColor))
     }
@@ -178,17 +170,17 @@ public struct CyberSectionHeader: View {
             HStack(spacing: 6) {
                 Text(tag)
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                 Text("·")
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                 Text(title)
                     .font(.system(size: 13, weight: .heavy, design: .monospaced))
                     .tracking(1.8)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
             }
             Text(subtitle)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
         }
     }
 }
@@ -252,44 +244,44 @@ public struct CyberButton: View {
     private var foregroundColor: Color {
         switch style {
         case .primary:
-            return Color.black
+            return DoomCarbonEmeraldTheme.primaryBackground
         case .secondary:
-            return isHovered ? Color.white : DoomCyberTheme.restrainedSilver
+            return isHovered ? DoomCarbonEmeraldTheme.primaryText : DoomCarbonEmeraldTheme.secondaryText
         case .destructive:
-            return isHovered ? Color.white : DoomCyberTheme.errorCrimson
+            return isHovered ? Color.white : DoomCarbonEmeraldTheme.error
         }
     }
 
     private var backgroundColor: Color {
         switch style {
         case .primary:
-            return isHovered ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.9)
+            return isHovered ? DoomCarbonEmeraldTheme.brightEmerald : DoomCarbonEmeraldTheme.primaryEmerald
         case .secondary:
-            return isHovered ? DoomCyberTheme.elevatedGraphite : DoomCyberTheme.darkGraphite.opacity(0.8)
+            return isHovered ? DoomCarbonEmeraldTheme.elevatedHover : DoomCarbonEmeraldTheme.elevatedSurface
         case .destructive:
-            return isHovered ? DoomCyberTheme.errorCrimson.opacity(0.8) : DoomCyberTheme.errorCrimson.opacity(0.15)
+            return isHovered ? DoomCarbonEmeraldTheme.error.opacity(0.8) : DoomCarbonEmeraldTheme.error.opacity(0.15)
         }
     }
 
     private var borderColor: Color {
         switch style {
         case .primary:
-            return DoomCyberTheme.electricCyan
+            return DoomCarbonEmeraldTheme.brightEmerald
         case .secondary:
-            return isHovered ? DoomCyberTheme.electricCyan.opacity(0.8) : DoomCyberTheme.electricCyan.opacity(0.3)
+            return isHovered ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.7) : DoomCarbonEmeraldTheme.border
         case .destructive:
-            return isHovered ? DoomCyberTheme.errorCrimson : DoomCyberTheme.errorCrimson.opacity(0.5)
+            return isHovered ? DoomCarbonEmeraldTheme.error : DoomCarbonEmeraldTheme.error.opacity(0.5)
         }
     }
 
     private var shadowColor: Color {
         switch style {
         case .primary:
-            return DoomCyberTheme.electricCyan.opacity(isHovered ? 0.5 : 0.2)
+            return DoomCarbonEmeraldTheme.primaryEmerald.opacity(isHovered ? 0.45 : 0.2)
         case .secondary:
-            return isHovered ? DoomCyberTheme.electricCyan.opacity(0.2) : Color.clear
+            return isHovered ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.2) : Color.clear
         case .destructive:
-            return DoomCyberTheme.errorCrimson.opacity(isHovered ? 0.4 : 0.1)
+            return DoomCarbonEmeraldTheme.error.opacity(isHovered ? 0.4 : 0.1)
         }
     }
 }
@@ -312,10 +304,10 @@ public struct CyberStatusBadge: View {
 
     private var color: Color {
         switch status {
-        case .operational: return DoomCyberTheme.operationalEmerald
-        case .standby: return DoomCyberTheme.standbyAmber
-        case .error: return DoomCyberTheme.errorCrimson
-        case .info: return DoomCyberTheme.electricCyan
+        case .operational: return DoomCarbonEmeraldTheme.primaryEmerald
+        case .standby: return DoomCarbonEmeraldTheme.warning
+        case .error: return DoomCarbonEmeraldTheme.error
+        case .info: return DoomCarbonEmeraldTheme.secondaryText
         }
     }
 
@@ -366,20 +358,20 @@ public struct CyberTextField: View {
             if let icon {
                 Image(systemName: icon)
                     .font(.system(size: 11))
-                    .foregroundStyle(isFocused ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(isFocused ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText)
             }
 
             if isSecure {
                 SecureField(placeholder, text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                     .focused($isFocused)
             } else {
                 TextField(placeholder, text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                     .focused($isFocused)
             }
 
@@ -387,24 +379,24 @@ public struct CyberTextField: View {
                 Button(action: { text = "" }) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(DoomCyberTheme.midnightBlack.opacity(0.8))
+        .background(DoomCarbonEmeraldTheme.secondaryBackground)
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay(
             RoundedRectangle(cornerRadius: 6)
                 .stroke(
-                    isFocused ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.25),
+                    isFocused ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.border,
                     lineWidth: isFocused ? 1.5 : 1
                 )
         )
         .shadow(
-            color: isFocused ? DoomCyberTheme.electricCyan.opacity(0.25) : Color.clear,
+            color: isFocused ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.25) : Color.clear,
             radius: 6
         )
     }

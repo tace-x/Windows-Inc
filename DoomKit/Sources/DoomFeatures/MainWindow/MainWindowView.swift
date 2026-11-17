@@ -669,24 +669,24 @@ public struct MainWindowView: View {
             if !state.config.isEnabled {
                 Text("\(provider.displayName) is disabled and will be skipped during request routing.")
                     .font(.footnote)
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
             } else {
                 if state.config.consecutiveFailures > 0 || state.config.lastLatencySeconds != nil {
                     HStack(spacing: DoomTheme.Spacing.s) {
                         if state.config.consecutiveFailures > 0 {
                             Text("⚠️ \(state.config.consecutiveFailures) consecutive failure\(state.config.consecutiveFailures == 1 ? "" : "s")")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundStyle(DoomCyberTheme.standbyAmber)
+                                .foregroundStyle(DoomCarbonEmeraldTheme.warning)
                         }
                         if let latency = state.config.lastLatencySeconds {
                             Text("Last response: \(String(format: "%.2f", latency))s")
                                 .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                                .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                         }
                         if let lastErr = state.config.lastErrorCategory {
                             Text("(\(lastErr))")
                                 .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                                .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                                 .lineLimit(1)
                         }
                     }
@@ -700,10 +700,10 @@ public struct MainWindowView: View {
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .holographicCard(
+        .carbonCard(
             cornerRadius: 10,
-            isHovered: false,
-            accentColor: isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.25)
+            isHighlighted: isActive,
+            highlightColor: DoomCarbonEmeraldTheme.primaryEmerald
         )
     }
 
@@ -712,12 +712,12 @@ public struct MainWindowView: View {
         HStack(spacing: DoomTheme.Spacing.s) {
             Image(systemName: providerIconName(for: provider))
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(isActive ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
+                .foregroundStyle(isActive ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText)
                 .frame(width: 20)
 
             Text(provider.displayName)
                 .font(.system(size: 14, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
             priorityRankBadge(priorityRank)
 
@@ -725,10 +725,14 @@ public struct MainWindowView: View {
                 Button(action: { model.moveProviderUp(provider) }) {
                     Image(systemName: "chevron.up")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(priorityRank > 0 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                        .foregroundStyle(priorityRank > 0 ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText.opacity(0.3))
                         .frame(width: 20, height: 20)
-                        .background(DoomCyberTheme.midnightBlack.opacity(0.6))
+                        .background(DoomCarbonEmeraldTheme.elevatedSurface)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4)
+                                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .disabled(priorityRank == 0)
@@ -737,10 +741,14 @@ public struct MainWindowView: View {
                 Button(action: { model.moveProviderDown(provider) }) {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(priorityRank < model.providerPriority.count - 1 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                        .foregroundStyle(priorityRank < model.providerPriority.count - 1 ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText.opacity(0.3))
                         .frame(width: 20, height: 20)
-                        .background(DoomCyberTheme.midnightBlack.opacity(0.6))
+                        .background(DoomCarbonEmeraldTheme.elevatedSurface)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4)
+                                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .disabled(priorityRank >= model.providerPriority.count - 1)
@@ -756,6 +764,7 @@ public struct MainWindowView: View {
                 set: { model.setProviderEnabled($0, for: provider) }
             ))
             .toggleStyle(.switch)
+            .tint(DoomCarbonEmeraldTheme.primaryEmerald)
             .controlSize(.small)
         }
     }
@@ -799,15 +808,15 @@ public struct MainWindowView: View {
 
     private func priorityRankBadgeBackground(_ rank: Int) -> Color {
         switch rank {
-        case 0: return DoomTheme.accent.opacity(0.2)
-        default: return DoomTheme.control.opacity(0.6)
+        case 0: return DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.2)
+        default: return DoomCarbonEmeraldTheme.elevatedSurface
         }
     }
 
     private func priorityRankBadgeForeground(_ rank: Int) -> Color {
         switch rank {
-        case 0: return DoomTheme.accentText
-        default: return DoomTheme.textSecondary
+        case 0: return DoomCarbonEmeraldTheme.primaryEmerald
+        default: return DoomCarbonEmeraldTheme.secondaryText
         }
     }
 
@@ -816,7 +825,7 @@ public struct MainWindowView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("BASE URL")
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
             HStack(spacing: 8) {
                 CyberTextField(
@@ -839,7 +848,7 @@ public struct MainWindowView: View {
 
             Text("Default: http://localhost:3001/v1 (compatible with OpenAI-compatible proxies, Ollama, LocalAI)")
                 .font(.system(size: 9.5))
-                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
         }
     }
 
@@ -848,25 +857,25 @@ public struct MainWindowView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("API CREDENTIAL")
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
             if state.hasKey && !isReplacing {
                 HStack(spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.shield.fill")
                             .font(.system(size: 12))
-                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                         Text("SAVED ENCRYPTED IN KEYCHAIN")
                             .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(DoomCyberTheme.operationalEmerald.opacity(0.1))
+                    .background(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(DoomCyberTheme.operationalEmerald.opacity(0.3), lineWidth: 1)
+                            .stroke(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.35), lineWidth: 1)
                     )
 
                     Spacer()
@@ -905,12 +914,12 @@ public struct MainWindowView: View {
                             .scaleEffect(0.7)
                         Text("Verifying connection to \(provider.displayName)…")
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.electricCyan)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                     }
                 } else if let result = state.statusMessage {
                     Text(result)
                         .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(state.connectionStatus.isConnected ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.errorCrimson)
+                        .foregroundStyle(state.connectionStatus.isConnected ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.error)
                 }
             } else {
                 HStack(spacing: 8) {
@@ -952,7 +961,7 @@ public struct MainWindowView: View {
                 if let error = state.statusMessage {
                     Text(error)
                         .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.errorCrimson)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.error)
                 }
             }
         }
@@ -964,7 +973,7 @@ public struct MainWindowView: View {
             HStack {
                 Text("MODEL SELECTION")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
                 Spacer()
 
@@ -997,7 +1006,7 @@ public struct MainWindowView: View {
             } else {
                 Text("Selected: \(state.config.selectedModel)")
                     .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
             }
         }
     }
@@ -1033,7 +1042,7 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
 
             // Models List
             let models = model.filteredModels
@@ -1041,14 +1050,14 @@ public struct MainWindowView: View {
                 VStack(spacing: DoomTheme.Spacing.s) {
                     Image(systemName: "cpu")
                         .font(.system(size: 28))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     Text(model.modelSearchText.isEmpty ? "No models loaded yet. Open Providers tab to refresh models." : "No models match your search.")
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DoomTheme.Spacing.l)
-                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.mutedSteel.opacity(0.3))
+                .carbonCard(cornerRadius: 10)
             } else {
                 VStack(spacing: DoomTheme.Spacing.s) {
                     ForEach(models, id: \.model.id) { item in
@@ -1068,16 +1077,16 @@ public struct MainWindowView: View {
                 HStack(spacing: 8) {
                     Text(modelItem.displayName)
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                     Text(providerID.displayName)
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(DoomCyberTheme.elevatedGraphite)
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .background(DoomCarbonEmeraldTheme.elevatedSurface)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(DoomCyberTheme.electricCyan.opacity(0.2), lineWidth: 1))
+                        .overlay(Capsule().stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1))
 
                     if isSelected {
                         CyberStatusBadge("ACTIVE PRIMARY", status: .operational)
@@ -1086,17 +1095,17 @@ public struct MainWindowView: View {
 
                 Text(modelItem.id)
                     .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
 
                 // Capabilities tags
                 HStack(spacing: 6) {
                     if let ctx = modelItem.contextWindow {
                         let kTokens = ctx >= 1000 ? "\(ctx / 1000)k" : "\(ctx)"
-                        cyberCapabilityTag("Context: \(kTokens)", color: DoomCyberTheme.mutedSteel)
+                        cyberCapabilityTag("Context: \(kTokens)", color: DoomCarbonEmeraldTheme.mutedText)
                     }
                     if let caps = modelItem.capabilities {
                         ForEach(caps, id: \.self) { cap in
-                            cyberCapabilityTag(cap, color: DoomCyberTheme.electricCyan)
+                            cyberCapabilityTag(cap, color: DoomCarbonEmeraldTheme.primaryEmerald)
                         }
                     }
                 }
@@ -1108,8 +1117,8 @@ public struct MainWindowView: View {
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 18))
-                    .foregroundStyle(DoomCyberTheme.operationalEmerald)
-                    .shadow(color: DoomCyberTheme.operationalEmerald.opacity(0.6), radius: 6)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+                    .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.6), radius: 6)
             } else {
                 CyberButton(title: "SELECT MODEL", icon: "checkmark", style: .secondary) {
                     model.selectModel(modelItem.id, for: providerID)
@@ -1117,10 +1126,10 @@ public struct MainWindowView: View {
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .holographicCard(
+        .carbonCard(
             cornerRadius: 8,
-            isHovered: false,
-            accentColor: isSelected ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.2)
+            isHighlighted: isSelected,
+            highlightColor: DoomCarbonEmeraldTheme.primaryEmerald
         )
     }
 
@@ -1154,10 +1163,10 @@ public struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("AUTOMATIC FAILOVER CASCADE")
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Requests always start at your 1st Choice provider and automatically fall back down the sequence on errors.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
                     Spacer()
 
@@ -1166,10 +1175,11 @@ public struct MainWindowView: View {
                         set: { model.setFailoverEnabled($0) }
                     ))
                     .toggleStyle(.switch)
+                    .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                     .controlSize(.small)
                 }
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 // Reorder List
                 VStack(spacing: DoomTheme.Spacing.s) {
@@ -1180,17 +1190,17 @@ public struct MainWindowView: View {
                         HStack(spacing: DoomTheme.Spacing.m) {
                             Text("\(index + 1)")
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundStyle(isPrimary ? Color.black : Color.white)
+                                .foregroundStyle(isPrimary ? Color.black : DoomCarbonEmeraldTheme.primaryText)
                                 .frame(width: 22, height: 22)
-                                .background(isPrimary ? DoomCyberTheme.electricCyan : DoomCyberTheme.darkGraphite)
+                                .background(isPrimary ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.elevatedSurface)
                                 .clipShape(Circle())
-                                .overlay(Circle().stroke(DoomCyberTheme.electricCyan.opacity(0.6), lineWidth: 1))
+                                .overlay(Circle().stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1))
 
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 8) {
                                     Text(provider.displayName)
                                         .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(Color.white)
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                                     priorityRankBadge(index)
                                 }
@@ -1198,7 +1208,7 @@ public struct MainWindowView: View {
                                 let modelName = model.providerStates[provider]?.config.selectedModel ?? "Default"
                                 Text("Model: \(modelName)")
                                     .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                             }
 
                             Spacer()
@@ -1207,10 +1217,14 @@ public struct MainWindowView: View {
                                 Button(action: { model.moveProviderUp(provider) }) {
                                     Image(systemName: "arrow.up")
                                         .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(index > 0 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                                        .foregroundStyle(index > 0 ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText.opacity(0.3))
                                         .frame(width: 22, height: 22)
-                                        .background(DoomCyberTheme.midnightBlack)
+                                        .background(DoomCarbonEmeraldTheme.elevatedSurface)
                                         .clipShape(RoundedRectangle(cornerRadius: 4))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(index == 0)
@@ -1218,10 +1232,14 @@ public struct MainWindowView: View {
                                 Button(action: { model.moveProviderDown(provider) }) {
                                     Image(systemName: "arrow.down")
                                         .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(index < model.providerPriority.count - 1 ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel.opacity(0.3))
+                                        .foregroundStyle(index < model.providerPriority.count - 1 ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText.opacity(0.3))
                                         .frame(width: 22, height: 22)
-                                        .background(DoomCyberTheme.midnightBlack)
+                                        .background(DoomCarbonEmeraldTheme.elevatedSurface)
                                         .clipShape(RoundedRectangle(cornerRadius: 4))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                                        )
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(index >= model.providerPriority.count - 1)
@@ -1232,6 +1250,7 @@ public struct MainWindowView: View {
                                 set: { model.setProviderEnabled($0, for: provider) }
                             ))
                             .toggleStyle(.switch)
+                            .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                             .controlSize(.small)
                         }
                         .padding(.vertical, 4)
@@ -1239,7 +1258,7 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+            .carbonCard(cornerRadius: 10)
 
             // Real Execution History
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
@@ -1260,14 +1279,14 @@ public struct MainWindowView: View {
                 if model.recentRoutingEvents.isEmpty {
                     Text("No routing events recorded yet. Requests made via the global shortcut will be logged here.")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                         .padding(.vertical, DoomTheme.Spacing.s)
                 } else {
                     VStack(spacing: DoomTheme.Spacing.xs) {
                         ForEach(model.recentRoutingEvents.prefix(15)) { event in
                             HStack(spacing: DoomTheme.Spacing.s) {
                                 Image(systemName: event.isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                    .foregroundStyle(event.isSuccess ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.errorCrimson)
+                                    .foregroundStyle(event.isSuccess ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.error)
                                     .font(.system(size: 12))
 
                                 VStack(alignment: .leading, spacing: 2) {
@@ -1275,11 +1294,11 @@ public struct MainWindowView: View {
                                         if let winner = event.winningProvider {
                                             Text(winner.displayName)
                                                 .font(.system(size: 12, weight: .bold))
-                                                .foregroundStyle(Color.white)
+                                                .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                                         } else {
                                             Text("All Providers Failed")
                                                 .font(.system(size: 12, weight: .bold))
-                                                .foregroundStyle(DoomCyberTheme.errorCrimson)
+                                                .foregroundStyle(DoomCarbonEmeraldTheme.error)
                                         }
 
                                         if event.didFailover {
@@ -1290,29 +1309,29 @@ public struct MainWindowView: View {
                                     let attempts = event.attemptedProviders.map(\.displayName).joined(separator: " → ")
                                     Text("Attempted: \(attempts)")
                                         .font(.system(size: 10, design: .monospaced))
-                                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                                 }
 
                                 Spacer()
 
                                 Text("\(String(format: "%.2f", event.durationSeconds))s")
                                     .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
                                 let formatter = DateFormatter()
                                 let _ = formatter.timeStyle = .medium
                                 Text(formatter.string(from: event.timestamp))
                                     .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                             }
                             .padding(.vertical, 4)
-                            Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
+                            Divider().background(DoomCarbonEmeraldTheme.border)
                         }
                     }
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
         }
     }
 
@@ -1357,7 +1376,7 @@ public struct MainWindowView: View {
                     value: "\(summary.totalRequests)",
                     subtitle: "Processed across all providers",
                     icon: "arrow.up.arrow.down",
-                    accentColor: DoomCyberTheme.electricCyan
+                    accentColor: DoomCarbonEmeraldTheme.primaryEmerald
                 )
 
                 let successText = summary.successRate.map { "\(String(format: "%.1f", $0 * 100))%" } ?? "N/A"
@@ -1366,7 +1385,7 @@ public struct MainWindowView: View {
                     value: successText,
                     subtitle: "Completed without terminal error",
                     icon: "checkmark.circle",
-                    accentColor: summary.successRate != nil ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.mutedSteel
+                    accentColor: summary.successRate != nil ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText
                 )
 
                 let latencyText = summary.averageLatencySeconds.map { "\(String(format: "%.2f", $0))s" } ?? "—"
@@ -1375,7 +1394,7 @@ public struct MainWindowView: View {
                     value: latencyText,
                     subtitle: "Mean end-to-end response time",
                     icon: "clock",
-                    accentColor: DoomCyberTheme.icyBlue
+                    accentColor: DoomCarbonEmeraldTheme.brightEmerald
                 )
 
                 let ttftText = summary.averageTimeToFirstTokenSeconds.map { "\(String(format: "%.2f", $0))s" } ?? "—"
@@ -1384,7 +1403,7 @@ public struct MainWindowView: View {
                     value: ttftText,
                     subtitle: "Initial streaming packet arrival",
                     icon: "bolt.horizontal",
-                    accentColor: DoomCyberTheme.electricCyan
+                    accentColor: DoomCarbonEmeraldTheme.primaryEmerald
                 )
 
                 let tokensText = summary.totalTokensUsed.map { "\($0)" } ?? "—"
@@ -1393,7 +1412,7 @@ public struct MainWindowView: View {
                     value: tokensText,
                     subtitle: "Combined input and output count",
                     icon: "number",
-                    accentColor: DoomCyberTheme.restrainedSilver
+                    accentColor: DoomCarbonEmeraldTheme.secondaryText
                 )
 
                 let failoverText = summary.failoverRate.map { "\(String(format: "%.1f", $0 * 100))%" } ?? "0%"
@@ -1402,7 +1421,7 @@ public struct MainWindowView: View {
                     value: failoverText,
                     subtitle: "Requests saved by fallback engine",
                     icon: "arrow.triangle.branch",
-                    accentColor: summary.failoverCount > 0 ? DoomCyberTheme.standbyAmber : DoomCyberTheme.operationalEmerald
+                    accentColor: summary.failoverCount > 0 ? DoomCarbonEmeraldTheme.warning : DoomCarbonEmeraldTheme.primaryEmerald
                 )
             }
 
@@ -1410,12 +1429,12 @@ public struct MainWindowView: View {
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                 Text("TRAFFIC DISTRIBUTION BY PROVIDER")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
                 if summary.totalRequests == 0 {
                     Text("No telemetry data for the selected time window.")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                 } else {
                     VStack(spacing: DoomTheme.Spacing.s) {
                         ForEach(ProviderID.allCases, id: \.self) { p in
@@ -1425,32 +1444,32 @@ public struct MainWindowView: View {
                             HStack(spacing: DoomTheme.Spacing.s) {
                                 Text(p.displayName)
                                     .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                                     .frame(width: 110, alignment: .leading)
 
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
                                         RoundedRectangle(cornerRadius: 3)
-                                            .fill(DoomCyberTheme.midnightBlack)
+                                            .fill(DoomCarbonEmeraldTheme.secondaryBackground)
                                             .frame(height: 8)
 
                                         RoundedRectangle(cornerRadius: 3)
                                             .fill(
                                                 LinearGradient(
-                                                    colors: [DoomCyberTheme.electricCyan, DoomCyberTheme.icyBlue],
+                                                    colors: [DoomCarbonEmeraldTheme.primaryEmerald, DoomCarbonEmeraldTheme.brightEmerald],
                                                     startPoint: .leading,
                                                     endPoint: .trailing
                                                 )
                                             )
                                             .frame(width: max(0, geo.size.width * CGFloat(pct)), height: 8)
-                                            .shadow(color: DoomCyberTheme.electricCyan.opacity(0.4), radius: 4)
+                                            .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.35), radius: 4)
                                     }
                                 }
                                 .frame(height: 8)
 
                                 Text("\(count) (\(Int(pct * 100))%)")
                                     .font(.system(size: 11, design: .monospaced))
-                                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                                     .frame(width: 85, alignment: .trailing)
                             }
                         }
@@ -1458,26 +1477,30 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
 
             // Privacy Assurance Card
             HStack(spacing: DoomTheme.Spacing.m) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("STRICT OPERATIONAL PRIVACY GUARANTEE")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                     Text("DOOM records strictly operational timestamps, provider IDs, latencies, and token counts. User query text, generated answers, conversation context, window metadata, and API keys are NEVER logged or saved.")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.operationalEmerald.opacity(0.3))
+            .carbonCard(
+                cornerRadius: 10,
+                isHighlighted: true,
+                highlightColor: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.35)
+            )
         }
     }
 
@@ -1537,7 +1560,7 @@ public struct MainWindowView: View {
                 VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                     Text("ENVIRONMENT & RUNTIME")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                     HStack(spacing: DoomTheme.Spacing.l) {
                         diagnosticsLine(label: "DOOM Version", value: "\(report.appVersion) (Build \(report.appBuild))")
@@ -1545,11 +1568,11 @@ public struct MainWindowView: View {
                         diagnosticsLine(label: "Bundle ID", value: report.bundleIdentifier)
                     }
 
-                    Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                    Divider().background(DoomCarbonEmeraldTheme.border)
 
                     Text("ROUTING ENGINE")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                     HStack(spacing: DoomTheme.Spacing.l) {
                         diagnosticsLine(label: "Primary Provider", value: report.activeProvider.displayName)
@@ -1558,50 +1581,54 @@ public struct MainWindowView: View {
                     }
                 }
                 .padding(DoomTheme.Spacing.m)
-                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+                .carbonCard(cornerRadius: 10)
 
                 // Recent Issues Card
                 VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                     Text("DIAGNOSTIC ISSUES LOG")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                     if report.recentIssues.isEmpty {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                                .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                             Text("All provider endpoints and routing mechanisms healthy. Zero active failure states.")
                                 .font(.system(size: 11))
-                                .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                                .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(report.recentIssues, id: \.self) { issue in
                                 HStack(spacing: 8) {
                                     Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundStyle(DoomCyberTheme.standbyAmber)
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.warning)
                                     Text(issue)
                                         .font(.system(size: 10.5, design: .monospaced))
-                                        .foregroundStyle(Color.white)
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                                 }
                             }
                         }
                     }
                 }
                 .padding(DoomTheme.Spacing.m)
-                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: report.recentIssues.isEmpty ? DoomCyberTheme.operationalEmerald.opacity(0.4) : DoomCyberTheme.standbyAmber)
+                .carbonCard(
+                    cornerRadius: 10,
+                    isHighlighted: true,
+                    highlightColor: report.recentIssues.isEmpty ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.4) : DoomCarbonEmeraldTheme.warning
+                )
             } else {
                 VStack(spacing: DoomTheme.Spacing.s) {
                     Image(systemName: "waveform.path.ecg")
                         .font(.system(size: 28))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                     Text("Click \"RUN DIAGNOSTICS\" above to test all provider endpoints and verify system integrity.")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DoomTheme.Spacing.l)
-                .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.3))
+                .carbonCard(cornerRadius: 10)
             }
         }
     }
@@ -1610,10 +1637,10 @@ public struct MainWindowView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
             Text(value)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
         }
     }
 
@@ -1636,15 +1663,15 @@ public struct MainWindowView: View {
             ScrollView {
                 Text(model.exportedReportText)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(DoomTheme.Spacing.m)
-                    .background(DoomCyberTheme.midnightBlack)
+                    .background(DoomCarbonEmeraldTheme.secondaryBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(DoomCyberTheme.electricCyan.opacity(0.3), lineWidth: 1)
+                            .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
                     )
             }
             .frame(minHeight: 280)
@@ -1658,7 +1685,7 @@ public struct MainWindowView: View {
         }
         .padding(DoomTheme.Spacing.l)
         .frame(minWidth: 540, minHeight: 440)
-        .background(DoomCyberTheme.darkGraphite)
+        .background(DoomCarbonEmeraldTheme.cardSurface)
     }
 
     // MARK: - 7. SYSTEM SETTINGS & PRIVACY (Collapsible)
@@ -1883,7 +1910,7 @@ public struct MainWindowView: View {
         }
         .padding(DoomTheme.Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+        .carbonCard(cornerRadius: 10)
     }
 
     private func providerIconName(for provider: ProviderID) -> String {
@@ -1933,11 +1960,11 @@ public struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("EMBEDDED BROWSER ENGINE")
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                         Text("Switch anytime using the DOOM | GEMINI segmented mode switcher in the panel header.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
 
                     Spacer()
@@ -1947,72 +1974,73 @@ public struct MainWindowView: View {
                         set: { model.setGeminiWebEnabled($0) }
                     ))
                     .toggleStyle(.switch)
+                    .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                     .controlSize(.small)
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+            .carbonCard(cornerRadius: 10)
 
             // Security & Specifications Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                 Text("SECURITY & PRIVACY ARCHITECTURE")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 VStack(spacing: DoomTheme.Spacing.xs) {
                     HStack {
                         Image(systemName: "lock.shield.fill")
-                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                         Text("Session Isolation")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Spacer()
                         Text("Isolated WKWebsiteDataStore")
                             .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
 
                     HStack {
                         Image(systemName: "hand.raised.fill")
-                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                         Text("Zero Interception")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Spacer()
                         Text("No cookie or auth harvesting")
                             .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
 
                     HStack {
                         Image(systemName: "globe")
-                            .foregroundStyle(DoomCyberTheme.electricCyan)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                         Text("Target URL")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Spacer()
                         Text("https://gemini.google.com/")
                             .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.electricCyan)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                     }
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
 
             // Maintenance & Session Management
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                 Text("SESSION & CACHE MANAGEMENT")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                 Text("If Google accounts or login states need to be reset, or if authentication becomes restricted, clear all embedded web storage or open Gemini in Safari.")
                     .font(.system(size: 11))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 HStack(spacing: DoomTheme.Spacing.m) {
                     CyberButton(
@@ -2037,12 +2065,12 @@ public struct MainWindowView: View {
                     if let msg = model.geminiSessionStatusMessage {
                         Text(msg)
                             .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                     }
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
         }
     }
 
@@ -2062,11 +2090,11 @@ public struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("AUTONOMOUS ENGINE STATUS")
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                         Text("Decomposes complex requests into structured task plans, invokes verified local tools, and enforces 3-level safety permissions.")
                             .font(.system(size: 11))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
 
                     Spacer()
@@ -2076,28 +2104,29 @@ public struct MainWindowView: View {
                         set: { model.setAutonomousEnabled($0) }
                     ))
                     .toggleStyle(.switch)
+                    .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                     .controlSize(.small)
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+            .carbonCard(cornerRadius: 10)
 
             // Safety & Limits Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
                 Text("EXECUTION LIMITS & SAFEGUARDS")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Maximum Sequential Steps")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Hard loop guard preventing uncontrolled recursive autonomous execution.")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
                     Spacer()
                     Stepper(
@@ -2119,10 +2148,10 @@ public struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Step Timeout")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Maximum duration in seconds before aborting a single autonomous step.")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
                     Spacer()
                     Stepper(
@@ -2145,10 +2174,10 @@ public struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Require Approval for Sensitive Tools")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Level 3 actions (modifying files, running shell commands) require explicit human confirmation.")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -2160,43 +2189,44 @@ public struct MainWindowView: View {
                         }
                     ))
                     .toggleStyle(.switch)
+                    .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                     .controlSize(.small)
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
 
             // Tool Permission Levels Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                 Text("TOOL SAFETY HIERARCHY")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 VStack(spacing: DoomTheme.Spacing.xs) {
                     permissionLevelRow(
                         level: "Level 1: Read-Only",
-                        color: DoomCyberTheme.electricCyan,
+                        color: DoomCarbonEmeraldTheme.primaryEmerald,
                         tools: "Code Analysis · Text Analysis · Math / Calculation",
                         policy: "Automatic execution (Completely Safe)"
                     )
                     permissionLevelRow(
                         level: "Level 2: Reversible",
-                        color: DoomCyberTheme.standbyAmber,
+                        color: DoomCarbonEmeraldTheme.warning,
                         tools: "Patch Preparation · Draft Preparation",
                         policy: "Staged / Sandboxed execution"
                     )
                     permissionLevelRow(
                         level: "Level 3: Sensitive",
-                        color: DoomCyberTheme.errorCrimson,
+                        color: DoomCarbonEmeraldTheme.error,
                         tools: "File Modification · Command Execution",
                         policy: "Strict Human Approval Required"
                     )
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
         }
     }
 
@@ -2210,11 +2240,11 @@ public struct MainWindowView: View {
                         .shadow(color: color.opacity(0.8), radius: 4)
                     Text(level)
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                 }
                 Text(tools)
                     .font(.system(size: 10.5))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
             }
             Spacer()
             Text(policy)
@@ -2241,9 +2271,9 @@ public struct MainWindowView: View {
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
                 Text("VISUAL THEME")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 HStack(spacing: DoomTheme.Spacing.m) {
                     ForEach(AppTheme.allCases) { theme in
@@ -2253,31 +2283,31 @@ public struct MainWindowView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: theme == .dark ? "moon.stars.fill" : "sun.max.fill")
                                     .font(.system(size: 14))
-                                    .foregroundStyle(model.appTheme == theme ? DoomCyberTheme.electricCyan : DoomCyberTheme.mutedSteel)
+                                    .foregroundStyle(model.appTheme == theme ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText)
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(theme.displayName) Mode")
                                         .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(model.appTheme == theme ? Color.white : DoomCyberTheme.restrainedSilver)
+                                        .foregroundStyle(model.appTheme == theme ? DoomCarbonEmeraldTheme.primaryText : DoomCarbonEmeraldTheme.secondaryText)
 
-                                    Text(theme == .dark ? "#05080D midnight canvas" : "#F8FAFC crisp canvas")
+                                    Text(theme == .dark ? "#080A09 carbon canvas" : "#F8FAFC crisp canvas")
                                         .font(.system(size: 10, design: .monospaced))
-                                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                                 }
                                 Spacer()
                                 if model.appTheme == theme {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 16))
-                                        .foregroundStyle(DoomCyberTheme.electricCyan)
-                                        .shadow(color: DoomCyberTheme.electricCyan.opacity(0.6), radius: 4)
+                                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+                                        .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.6), radius: 4)
                                 }
                             }
                             .padding(DoomTheme.Spacing.m)
-                            .background(model.appTheme == theme ? DoomCyberTheme.electricCyan.opacity(0.12) : DoomCyberTheme.darkGraphite.opacity(0.6))
+                            .background(model.appTheme == theme ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.12) : DoomCarbonEmeraldTheme.elevatedSurface)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 8)
-                                    .stroke(model.appTheme == theme ? DoomCyberTheme.electricCyan : DoomCyberTheme.electricCyan.opacity(0.25), lineWidth: 1.5)
+                                    .stroke(model.appTheme == theme ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.border, lineWidth: 1.5)
                             )
                         }
                         .buttonStyle(.plain)
@@ -2285,24 +2315,24 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
 
             // Panel Geometry & Layout Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
                 Text("FLOATING PANEL DIMENSIONS & MEMORY")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remember Panel Size & Position")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Preserves your preferred floating panel position and dimensions across launches and mode switches.")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -2310,37 +2340,38 @@ public struct MainWindowView: View {
                         set: { model.setRestorePanelLayout($0) }
                     ))
                     .toggleStyle(.switch)
+                    .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                     .controlSize(.small)
                 }
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 HStack(spacing: DoomTheme.Spacing.m) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("DOOM Mode Dimensions")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Default: 560 × 460 pt (Min: 380 × 300 pt)")
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     }
                     Spacer()
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Gemini Mode Dimensions")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                         Text("Default: 900 × 700 pt (Min: 520 × 420 pt)")
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     }
                 }
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 HStack {
                     Text("Boundary Clamping: Prevents panel from being lost off-screen when disconnecting displays.")
                         .font(.system(size: 10))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     Spacer()
                     CyberButton(title: "RESET WINDOW LAYOUT", icon: "arrow.counterclockwise", style: .secondary) {
                         model.resetPanelLayout()
@@ -2348,15 +2379,15 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
 
             // Shortcuts Reference Card
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                 Text("DEDICATED KEYBOARD SHORTCUTS")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 VStack(spacing: DoomTheme.Spacing.xs) {
                     shortcutReferenceRow(
@@ -2377,7 +2408,7 @@ public struct MainWindowView: View {
                 }
             }
             .padding(DoomTheme.Spacing.m)
-            .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.35))
+            .carbonCard(cornerRadius: 10)
         }
     }
 
@@ -2386,22 +2417,22 @@ public struct MainWindowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                 Text(description)
                     .font(.system(size: 10.5))
-                    .foregroundStyle(DoomCyberTheme.mutedSteel)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
             }
             Spacer()
             Text(keys)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomCyberTheme.electricCyan)
+                .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(DoomCyberTheme.midnightBlack)
+                .background(DoomCarbonEmeraldTheme.elevatedSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(DoomCyberTheme.electricCyan.opacity(0.4), lineWidth: 1)
+                        .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
                 )
         }
         .padding(.vertical, 4)

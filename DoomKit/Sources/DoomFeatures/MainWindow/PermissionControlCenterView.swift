@@ -41,7 +41,7 @@ public struct PermissionControlCenterView: View {
                 HStack {
                     Text("MANAGED SYSTEM PERMISSIONS")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
                     Spacer()
 
@@ -73,31 +73,31 @@ public struct PermissionControlCenterView: View {
     private var masterHeaderCard: some View {
         HStack(alignment: .top, spacing: DoomTheme.Spacing.m) {
             ZStack {
-                Circle()
-                    .fill(DoomCyberTheme.operationalEmerald.opacity(0.15))
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.15))
                     .frame(width: 44, height: 44)
 
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(DoomCyberTheme.operationalEmerald)
-                    .shadow(color: DoomCyberTheme.operationalEmerald.opacity(0.6), radius: 6)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+                    .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.5), radius: 6)
             }
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text("AUTHORIZATION & CONSENT ENGINE")
                         .font(.system(size: 13, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                     Text("·")
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
 
                     CyberStatusBadge("TCC RECOVERY", status: .operational)
                 }
 
                 Text("Inspect real-time macOS authorization states, resolve stuck approvals, and execute targeted permission resets without opening Terminal.")
                     .font(.system(size: 11.5))
-                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -112,7 +112,7 @@ public struct PermissionControlCenterView: View {
             )
         }
         .padding(DoomTheme.Spacing.m)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan)
+        .carbonCard(cornerRadius: 10)
     }
 
     private func feedbackBanner(_ message: String) -> some View {
@@ -121,16 +121,16 @@ public struct PermissionControlCenterView: View {
             HStack(spacing: DoomTheme.Spacing.s) {
                 Image(systemName: isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .font(.system(size: 15))
-                    .foregroundStyle(isSuccess ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber)
+                    .foregroundStyle(isSuccess ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isSuccess ? "PERMISSIONS RESET INITIATED" : "RESET COMMAND RESULT")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                     Text(message)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
 
                 Spacer()
@@ -140,7 +140,7 @@ public struct PermissionControlCenterView: View {
                 }) {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                         .frame(width: 20, height: 20)
                 }
                 .buttonStyle(.plain)
@@ -148,54 +148,58 @@ public struct PermissionControlCenterView: View {
             }
 
             if isSuccess {
-                Divider().background(DoomCyberTheme.electricCyan.opacity(0.2))
+                Divider().background(DoomCarbonEmeraldTheme.border)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("NEXT STEPS FOR RE-AUTHORIZATION:")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.electricCyan)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                     Text("1. Restart DOOM if currently acquiring text or monitoring global shortcuts.")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     Text("2. Trigger the desired feature (e.g. select text or press shortcut).")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     Text("3. Click 'Allow' when macOS displays the system prompt, or open System Settings below.")
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
                 .padding(.top, 2)
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: isSuccess ? DoomCyberTheme.operationalEmerald : DoomCyberTheme.standbyAmber)
+        .carbonCard(
+            cornerRadius: 10,
+            isHighlighted: true,
+            highlightColor: isSuccess ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.warning
+        )
     }
 
     private var tccGuidanceCard: some View {
         HStack(alignment: .top, spacing: DoomTheme.Spacing.m) {
             Image(systemName: "shield.lefthalf.filled")
                 .font(.system(size: 18))
-                .foregroundStyle(DoomCyberTheme.electricCyan)
+                .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("MACOS SECURITY & CONSENT MODEL")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.electricCyan)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                 Text("macOS permissions are guarded by Transparency, Consent, and Control (TCC). DOOM cannot silently grant itself permissions. Resetting permissions invokes native macOS system utilities to clear stale states so you can re-authorize cleanly without Terminal commands.")
                     .font(.system(size: 11))
-                    .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 
                 Text("DATA PRESERVATION GUARANTEE: Resetting permissions strictly clears TCC records and will NEVER delete API keys, application preferences, Keychain entries, Gemini Web sessions, or local databases.")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DoomCyberTheme.operationalEmerald)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                     .padding(.top, 2)
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.electricCyan.opacity(0.3))
+        .carbonCard(cornerRadius: 10)
     }
 
     private func permissionItemCard(_ item: ManagedPermissionItem) -> some View {
@@ -205,16 +209,16 @@ public struct PermissionControlCenterView: View {
                     HStack(spacing: 6) {
                         Text(item.displayName)
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                         Text("(\(item.service))")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundStyle(DoomCyberTheme.mutedSteel)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     }
 
                     Text(item.whyNeeded)
                         .font(.system(size: 11))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
 
                 Spacer()
@@ -223,18 +227,18 @@ public struct PermissionControlCenterView: View {
                 statusPill(for: item.status)
             }
 
-            Divider().background(DoomCyberTheme.electricCyan.opacity(0.15))
+            Divider().background(DoomCarbonEmeraldTheme.border)
 
             HStack {
                 // Reauthorization Guide
                 VStack(alignment: .leading, spacing: 2) {
                     Text("REAUTHORIZATION:")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(DoomCyberTheme.mutedSteel)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
 
                     Text(item.reauthorizationGuide)
                         .font(.system(size: 10))
-                        .foregroundStyle(DoomCyberTheme.restrainedSilver)
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
 
                 Spacer()
@@ -262,10 +266,10 @@ public struct PermissionControlCenterView: View {
             }
         }
         .padding(DoomTheme.Spacing.m)
-        .holographicCard(
+        .carbonCard(
             cornerRadius: 10,
-            isHovered: false,
-            accentColor: item.status == .granted ? DoomCyberTheme.operationalEmerald.opacity(0.35) : DoomCyberTheme.electricCyan.opacity(0.35)
+            isHighlighted: item.status == .granted,
+            highlightColor: item.status == .granted ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.35) : DoomCarbonEmeraldTheme.border
         )
     }
 
@@ -290,10 +294,10 @@ public struct PermissionControlCenterView: View {
                 .controlSize(.small)
             Text("Inspecting macOS permissions…")
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(DoomCyberTheme.mutedSteel)
+                .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
         }
         .frame(maxWidth: .infinity)
         .padding(DoomTheme.Spacing.l)
-        .holographicCard(cornerRadius: 10, isHovered: false, accentColor: DoomCyberTheme.mutedSteel.opacity(0.3))
+        .carbonCard(cornerRadius: 10)
     }
 }

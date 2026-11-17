@@ -109,3 +109,61 @@ public enum DoomCarbonEmeraldTheme {
         theme == .dark ? primaryBackground : .white
     }
 }
+
+// MARK: - Carbon Card Modifier
+
+public struct CarbonCardModifier: ViewModifier {
+    public let cornerRadius: CGFloat
+    public let isHighlighted: Bool
+    public let isHovered: Bool
+    public let highlightColor: Color
+
+    public init(
+        cornerRadius: CGFloat = 10,
+        isHighlighted: Bool = false,
+        isHovered: Bool = false,
+        highlightColor: Color = DoomCarbonEmeraldTheme.primaryEmerald
+    ) {
+        self.cornerRadius = cornerRadius
+        self.isHighlighted = isHighlighted
+        self.isHovered = isHovered
+        self.highlightColor = highlightColor
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(DoomCarbonEmeraldTheme.cardSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .stroke(
+                        isHighlighted ? highlightColor : (isHovered ? DoomCarbonEmeraldTheme.border.opacity(0.9) : DoomCarbonEmeraldTheme.border),
+                        lineWidth: isHighlighted ? 1.5 : 1
+                    )
+            )
+            .shadow(
+                color: isHighlighted ? highlightColor.opacity(0.15) : Color.black.opacity(0.25),
+                radius: isHovered ? 8 : 4,
+                x: 0,
+                y: isHovered ? 2 : 1
+            )
+    }
+}
+
+public extension View {
+    func carbonCard(
+        cornerRadius: CGFloat = 10,
+        isHighlighted: Bool = false,
+        isHovered: Bool = false,
+        highlightColor: Color = DoomCarbonEmeraldTheme.primaryEmerald
+    ) -> some View {
+        self.modifier(CarbonCardModifier(
+            cornerRadius: cornerRadius,
+            isHighlighted: isHighlighted,
+            isHovered: isHovered,
+            highlightColor: highlightColor
+        ))
+    }
+}
