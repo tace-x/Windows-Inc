@@ -68,6 +68,11 @@ public struct PermissionControlCenterView: View {
         .task {
             await model.loadPermissions()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task {
+                await model.loadPermissions()
+            }
+        }
     }
 
     private var masterHeaderCard: some View {

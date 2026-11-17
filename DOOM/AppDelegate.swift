@@ -592,7 +592,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         controller.onOpenSettingsHandler = { [weak self] in
-            self?.openMainWindow()
+            guard let self = self else { return }
+            if case .failed(let failure) = self.assistantController.phase, failure.presentation.id == "E-ACC-01" {
+                self.mainWindowModel.setControlCenterSection(.permissions)
+            } else if self.panelController.statusNotice?.message.contains("Accessibility") == true {
+                self.mainWindowModel.setControlCenterSection(.permissions)
+            }
+            self.openMainWindow()
         }
         controller.onReviewPrivacyHandler = { [weak self] in
             self?.openPrivacyNotice()
@@ -734,6 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { @MainActor in
             defer { self.isMasterCopyInFlight = false }
+            self.mainWindowModel.checkAccessibilityPermission()
             let result = await self.masterCopyEngine.execute(
                 copyFallbackEnabled: self.preferences.copyFallbackEnabled
             )
@@ -741,6 +748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             switch result {
             case .success(let count):
+                self.mainWindowModel.checkAccessibilityPermission()
                 self.panelController.dismissStatusNotice()
                 let formatter = NumberFormatter()
                 formatter.numberStyle = .decimal
@@ -754,6 +762,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.postAccessibilityNotification("No text selected")
 
             case .permissionDenied:
+                self.mainWindowModel.checkAccessibilityPermission()
                 self.panelController.showStatusNotice(
                     PanelStatusNotice(
                         message: "Accessibility permission needed to copy text",
@@ -838,8 +847,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         shortcutMonitor.refreshAfterPermissionChange()
-        Task {
-            await mainWindowModel.refresh()
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            await self.mainWindowModel.refresh()
+            if self.mainWindowModel.isAccessibilityGranted {
+                if self.panelController.statusNotice?.message.contains("Accessibility") == true {
+                    self.panelController.dismissStatusNotice()
+                }
+            }
         }
     }
 
@@ -852,6 +867,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func openMainWindow() {
         NSApp.activate()
+        Task { @MainActor [weak self] in
+            await self?.mainWindowModel.refresh()
+        }
         if let window = NSApp.windows.first(where: { ($0.title == "DOOM" || $0.identifier?.rawValue == "main") && !($0 is DoomPanel) }) {
             window.makeKeyAndOrderFront(nil)
             return

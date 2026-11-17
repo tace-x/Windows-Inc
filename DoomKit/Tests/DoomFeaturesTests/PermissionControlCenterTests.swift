@@ -346,4 +346,122 @@ struct PermissionControlCenterTests {
         model.resetLayout()
         #expect(didResetLayout == true)
     }
+
+    @Test("Accessibility enabled before launching DOOM initializes granted state")
+    @MainActor
+    func testAccessibilityEnabledBeforeLaunch() async {
+        let checker = MockPermissionChecker()
+        checker.state = .granted
+
+        let model = MainWindowModel(
+            context: makeTestContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: checker,
+                preferences: MockPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        #expect(model.isAccessibilityGranted == true)
+        await model.loadPermissions()
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .granted)
+    }
+
+    @Test("Accessibility enabled while DOOM is running updates immediately upon refresh")
+    @MainActor
+    func testAccessibilityEnabledWhileRunning() async {
+        let checker = MockPermissionChecker()
+        checker.state = .notGranted
+
+        let model = MainWindowModel(
+            context: makeTestContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: checker,
+                preferences: MockPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        #expect(model.isAccessibilityGranted == false)
+        await model.loadPermissions()
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .notGranted)
+
+        // User grants accessibility in macOS Settings while app is open
+        checker.state = .granted
+
+        // Returning to app triggers refresh or loadPermissions
+        await model.refresh()
+
+        #expect(model.isAccessibilityGranted == true)
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .granted)
+        #expect(model.status == .ready)
+    }
+
+    @Test("Accessibility revoked and re-granted updates live state without stale caching")
+    @MainActor
+    func testAccessibilityRevokedAndReGranted() async {
+        let checker = MockPermissionChecker()
+        checker.state = .granted
+
+        let model = MainWindowModel(
+            context: makeTestContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: checker,
+                preferences: MockPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        #expect(model.isAccessibilityGranted == true)
+        await model.loadPermissions()
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .granted)
+
+        // Permission revoked in macOS Settings
+        checker.state = .notGranted
+        _ = model.checkAccessibilityPermission()
+        #expect(model.isAccessibilityGranted == false)
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .notGranted)
+        #expect(model.status == .setupNeeded)
+
+        // Permission granted again
+        checker.state = .granted
+        await model.refresh()
+        #expect(model.isAccessibilityGranted == true)
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .granted)
+        #expect(model.status == .ready)
+    }
+
+    @Test("checkAccessibilityPermission synchronously updates both model and managed items")
+    @MainActor
+    func testAuthoritativePermissionRefreshSynchronizesModelAndManagedItems() async {
+        let checker = MockPermissionChecker()
+        checker.state = .notGranted
+
+        let model = MainWindowModel(
+            context: makeTestContext(),
+            dependencies: MainWindowModel.Dependencies(
+                permissions: checker,
+                preferences: MockPreferences(),
+                hasAPIKeyProvider: { true },
+                saveAPIKeyAction: { _ in .success(()) },
+                deleteAPIKeyAction: { true }
+            )
+        )
+
+        await model.loadPermissions()
+        #expect(model.isAccessibilityGranted == false)
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .notGranted)
+
+        checker.state = .granted
+        let result = model.checkAccessibilityPermission()
+        #expect(result == true)
+        #expect(model.isAccessibilityGranted == true)
+        #expect(model.managedPermissions.first(where: { $0.id == "accessibility" })?.status == .granted)
+    }
 }

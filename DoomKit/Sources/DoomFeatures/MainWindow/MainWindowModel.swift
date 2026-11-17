@@ -394,6 +394,9 @@ public final class MainWindowModel {
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
         self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
 
+        let perm = dependencies.permissions.accessibilityState()
+        self.isAccessibilityGranted = (perm == .granted)
+
         var initialStates: [ProviderID: ProviderCardState] = [:]
         for provider in ProviderID.allCases {
             let config = dependencies.getProviderConfigAction(provider)
@@ -410,8 +413,7 @@ public final class MainWindowModel {
     }
 
     public func refresh() async {
-        let perm = dependencies.permissions.accessibilityState()
-        self.isAccessibilityGranted = (perm == .granted)
+        _ = checkAccessibilityPermission()
 
         self.activeProviderID = dependencies.getActiveProviderAction()
         self.providerPriority = dependencies.getProviderPriorityAction()
@@ -784,18 +786,60 @@ public final class MainWindowModel {
         self.isSidebarExpanded.toggle()
     }
 
+    @discardableResult
+    public func checkAccessibilityPermission() -> Bool {
+        let perm = dependencies.permissions.accessibilityState()
+        let isGranted = (perm == .granted)
+        if self.isAccessibilityGranted != isGranted {
+            self.isAccessibilityGranted = isGranted
+            updateStatus()
+        }
+        if let idx = managedPermissions.firstIndex(where: { $0.id == "accessibility" }) {
+            let current = managedPermissions[idx]
+            let newStatus: DetailedPermissionStatus = isGranted ? .granted : .notGranted
+            if current.status != newStatus {
+                managedPermissions[idx] = ManagedPermissionItem(
+                    id: current.id,
+                    service: current.service,
+                    displayName: current.displayName,
+                    whyNeeded: current.whyNeeded,
+                    status: newStatus,
+                    canReset: current.canReset,
+                    reauthorizationGuide: current.reauthorizationGuide,
+                    settingsURLString: current.settingsURLString
+                )
+            }
+        }
+        return isGranted
+    }
+
     public func loadPermissions() async {
+        let isGranted = checkAccessibilityPermission()
         if let manager = dependencies.permissionResetManager {
-            self.managedPermissions = await manager.inspectPermissions()
+            var items = await manager.inspectPermissions()
+            if let idx = items.firstIndex(where: { $0.id == "accessibility" }) {
+                let current = items[idx]
+                items[idx] = ManagedPermissionItem(
+                    id: current.id,
+                    service: current.service,
+                    displayName: current.displayName,
+                    whyNeeded: current.whyNeeded,
+                    status: isGranted ? .granted : .notGranted,
+                    canReset: current.canReset,
+                    reauthorizationGuide: current.reauthorizationGuide,
+                    settingsURLString: current.settingsURLString
+                )
+            }
+            self.managedPermissions = items
         } else {
-            let accStatus = dependencies.permissions.accessibilityState()
+            let accStatus: DetailedPermissionStatus = isGranted ? .granted : .notGranted
             self.managedPermissions = [
                 ManagedPermissionItem(
                     id: "accessibility",
                     service: "Accessibility",
                     displayName: "Accessibility",
                     whyNeeded: "Acquires selected text from foreground macOS applications for instant AI answers and Master Copy shortcuts.",
-                    status: accStatus == .granted ? .granted : .notGranted,
+                    status: accStatus,
                     canReset: true,
                     reauthorizationGuide: "Trigger selection or shortcut, then toggle DOOM ON in System Settings > Privacy & Security > Accessibility.",
                     settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
@@ -832,6 +876,7 @@ public final class MainWindowModel {
                 )
             ]
         }
+        updateStatus()
     }
 
     public func resetSinglePermission(_ item: ManagedPermissionItem) async {
@@ -886,6 +931,9 @@ public final class MainWindowModel {
 
     public func openPermissionSettings(urlString: String?) {
         #if canImport(AppKit)
+        if !isAccessibilityGranted {
+            dependencies.permissions.requestAccessibility()
+        }
         if let str = urlString, let url = URL(string: str) {
             NSWorkspace.shared.open(url)
         } else {
