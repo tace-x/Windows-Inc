@@ -12,6 +12,7 @@ public protocol PreferencesStoring: Sendable {
     var isAutonomousIntelligenceEnabled: Bool { get nonmutating set }
     var autonomousLimits: TaskPlanLimits { get nonmutating set }
     var appTheme: AppTheme { get nonmutating set }
+    var panelTheme: AppTheme { get nonmutating set }
     var restorePanelLayout: Bool { get nonmutating set }
     var lastPanelOrigin: PanelPoint? { get nonmutating set }
     var lastPanelSize: PanelSize? { get nonmutating set }
@@ -61,6 +62,11 @@ extension PreferencesStoring {
     public var appTheme: AppTheme {
         get { .dark }
         nonmutating set {}
+    }
+
+    public var panelTheme: AppTheme {
+        get { appTheme }
+        nonmutating set { appTheme = newValue }
     }
 
     public var restorePanelLayout: Bool {

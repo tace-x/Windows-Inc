@@ -22,23 +22,23 @@ public struct PrivacyNoticeView: View {
 
     public var body: some View {
         ZStack {
-            DoomTheme.background
+            DoomCarbonEmeraldTheme.primaryBackground
                 .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
                 Text("How DOOM handles your text")
                     .font(.headline)
-                    .foregroundStyle(DoomTheme.textPrimary)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {
                         ForEach(Self.noticeBullets, id: \.self) { bullet in
                             HStack(alignment: .top, spacing: DoomTheme.Spacing.xs) {
                                 Text("•")
-                                    .foregroundStyle(DoomTheme.accentText)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
                                 Text(bullet)
                                     .font(.body)
-                                    .foregroundStyle(DoomTheme.textSecondary)
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                                     .lineSpacing(2)
                             }
                         }
@@ -53,11 +53,15 @@ public struct PrivacyNoticeView: View {
                     Button(action: onDismiss) {
                         Text("Not Now")
                             .font(.system(.subheadline, weight: .medium))
-                            .foregroundStyle(DoomTheme.textPrimary)
+                            .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 6)
-                            .background(DoomTheme.control)
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                            .background(DoomCarbonEmeraldTheme.elevatedSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                            )
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
@@ -65,11 +69,11 @@ public struct PrivacyNoticeView: View {
                     Button(action: onUnderstand) {
                         Text("I Understand")
                             .font(.system(.subheadline, weight: .semibold))
-                            .foregroundStyle(DoomTheme.primaryButtonText)
+                            .foregroundStyle(Color.black)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 6)
-                            .background(DoomTheme.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: DoomTheme.controlRadius))
+                            .background(DoomCarbonEmeraldTheme.primaryEmerald)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut(.defaultAction)

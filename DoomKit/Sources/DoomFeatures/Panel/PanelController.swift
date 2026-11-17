@@ -102,8 +102,10 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public func setTheme(_ theme: AppTheme) {
         guard self.currentTheme != theme else { return }
         self.currentTheme = theme
-        DoomTheme.currentTheme = theme
         geminiWebController.applyTheme(theme)
+        if let p = panel {
+            p.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        }
         updateHostingView()
         onThemeChangedHandler?(theme)
     }
@@ -279,6 +281,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
         newPanel.sharingType = targetSharingType
         newPanel.minSize = minSize
         newPanel.alphaValue = CGFloat(panelOpacity)
+        newPanel.appearance = NSAppearance(named: currentTheme == .dark ? .darkAqua : .aqua)
         newPanel.delegate = self
         newPanel.onCancelOrClose = { [weak self] in
             guard let self = self else { return }

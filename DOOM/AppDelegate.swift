@@ -17,6 +17,7 @@ private struct AppPreferences: PreferencesStoring {
     private let isAutonomousEnabledKey = "isAutonomousIntelligenceEnabled"
     private let autonomousLimitsKey = "autonomousPlanLimits"
     private let appThemeKey = "appTheme"
+    private let panelThemeKey = "panelTheme"
     private let restorePanelLayoutKey = "restorePanelLayout"
     private let lastPanelOriginKey = "lastPanelOrigin"
     private let lastSharedPanelSizeKey = "lastSharedPanelSize"
@@ -149,6 +150,19 @@ private struct AppPreferences: PreferencesStoring {
         }
         nonmutating set {
             UserDefaults.standard.set(newValue.rawValue, forKey: appThemeKey)
+        }
+    }
+
+    var panelTheme: AppTheme {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: panelThemeKey),
+                  let theme = AppTheme(rawValue: raw) else {
+                return .dark
+            }
+            return theme
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: panelThemeKey)
         }
     }
 
@@ -364,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let controller = PanelController(assistant: assistant)
         controller.activeMode = prefs.activePanelMode
-        controller.currentTheme = prefs.appTheme
+        controller.currentTheme = prefs.panelTheme
         controller.panelOpacity = prefs.panelOpacity
         controller.shouldRestoreLayout = prefs.restorePanelLayout
         if prefs.restorePanelLayout {
@@ -561,9 +575,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
 
         controller.onThemeChangedHandler = { [prefs, weak self] newTheme in
-            prefs.appTheme = newTheme
-            self?.mainWindowModel.appTheme = newTheme
-            self?.nativeMainWindow?.appearance = NSAppearance(named: newTheme == .dark ? .darkAqua : .aqua)
+            prefs.panelTheme = newTheme
+            self?.mainWindowModel.panelTheme = newTheme
+            // STRICT THEME ISOLATION:
+            // Do NOT change self?.nativeMainWindow?.appearance!
+            // The main window stays permanently dark.
         }
 
         controller.onOpenSettingsHandler = { [weak self] in
@@ -846,7 +862,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.maxSize = NSSize(width: 1000, height: CGFloat.greatestFiniteMagnitude)
         window.center()
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: preferences.appTheme == .dark ? .darkAqua : .aqua)
+        // STRICT THEME ISOLATION: Main window is permanently darkAqua
+        window.appearance = NSAppearance(named: .darkAqua)
         let hosting = NSHostingView(
             rootView: MainWindowView(
                 model: mainWindowModel,

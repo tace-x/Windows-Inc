@@ -253,6 +253,7 @@ public final class MainWindowModel {
     public var isFailoverEnabled: Bool = true
 
     // Workspace & Theme state
+    public var panelTheme: AppTheme = .dark
     public var appTheme: AppTheme = .dark
     public var restorePanelLayout: Bool = true
 
@@ -376,7 +377,8 @@ public final class MainWindowModel {
         self.isGeminiWebEnabled = dependencies.preferences.isGeminiWebEnabled
         self.isAutonomousEnabled = dependencies.preferences.isAutonomousIntelligenceEnabled
         self.autonomousLimits = dependencies.preferences.autonomousLimits
-        self.appTheme = dependencies.preferences.appTheme
+        self.panelTheme = dependencies.preferences.panelTheme
+        self.appTheme = dependencies.preferences.panelTheme
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
 
         var initialStates: [ProviderID: ProviderCardState] = [:]
@@ -425,7 +427,8 @@ public final class MainWindowModel {
         self.isGeminiWebEnabled = dependencies.preferences.isGeminiWebEnabled
         self.isAutonomousEnabled = dependencies.preferences.isAutonomousIntelligenceEnabled
         self.autonomousLimits = dependencies.preferences.autonomousLimits
-        self.appTheme = dependencies.preferences.appTheme
+        self.panelTheme = dependencies.preferences.panelTheme
+        self.appTheme = dependencies.preferences.panelTheme
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
@@ -950,15 +953,20 @@ public final class MainWindowModel {
         dependencies.preferences.isAutonomousIntelligenceEnabled = enabled
     }
 
-    public func setAppTheme(_ theme: AppTheme) {
+    public func setPanelTheme(_ theme: AppTheme) {
+        self.panelTheme = theme
         self.appTheme = theme
+        dependencies.preferences.panelTheme = theme
         dependencies.preferences.appTheme = theme
-        DoomTheme.currentTheme = theme
         dependencies.setThemeAction?(theme)
     }
 
+    public func setAppTheme(_ theme: AppTheme) {
+        setPanelTheme(theme)
+    }
+
     public func setTheme(_ theme: AppTheme) {
-        setAppTheme(theme)
+        setPanelTheme(theme)
     }
 
     public func setRestorePanelLayout(_ restore: Bool) {

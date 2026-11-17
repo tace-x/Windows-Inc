@@ -168,27 +168,33 @@ public struct CyberOverviewView: View {
     // MARK: - Small Emerald Pulse Line
 
     private var emeraldPulseLine: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-                .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.6))
-                .frame(width: 34, height: 1.5)
+        TimelineView(.animation) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            let pulse = (sin(time * 2.2) + 1.0) * 0.5 // 0.0 ... 1.0
+            let glowAlpha = 0.45 + 0.45 * pulse
 
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 7))
-                path.addLine(to: CGPoint(x: 8, y: 7))
-                path.addLine(to: CGPoint(x: 12, y: 1))
-                path.addLine(to: CGPoint(x: 18, y: 13))
-                path.addLine(to: CGPoint(x: 23, y: 4))
-                path.addLine(to: CGPoint(x: 27, y: 7))
-                path.addLine(to: CGPoint(x: 35, y: 7))
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.4 + 0.3 * pulse))
+                    .frame(width: 34, height: 1.5)
+
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 7))
+                    path.addLine(to: CGPoint(x: 8, y: 7))
+                    path.addLine(to: CGPoint(x: 12, y: 1))
+                    path.addLine(to: CGPoint(x: 18, y: 13))
+                    path.addLine(to: CGPoint(x: 23, y: 4))
+                    path.addLine(to: CGPoint(x: 27, y: 7))
+                    path.addLine(to: CGPoint(x: 35, y: 7))
+                }
+                .stroke(DoomCarbonEmeraldTheme.brightEmerald, lineWidth: 1.8)
+                .frame(width: 35, height: 14)
+                .shadow(color: DoomCarbonEmeraldTheme.brightEmerald.opacity(glowAlpha), radius: 3 + 2 * pulse)
+
+                Rectangle()
+                    .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.3 + 0.2 * pulse))
+                    .frame(width: 44, height: 1.5)
             }
-            .stroke(DoomCarbonEmeraldTheme.primaryEmerald, lineWidth: 1.8)
-            .frame(width: 35, height: 14)
-            .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.8), radius: 3)
-
-            Rectangle()
-                .fill(DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.4))
-                .frame(width: 44, height: 1.5)
         }
     }
 

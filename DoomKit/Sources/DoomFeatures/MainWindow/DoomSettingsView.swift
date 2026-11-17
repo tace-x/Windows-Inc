@@ -41,9 +41,15 @@ public struct DoomSettingsView: View {
 
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-            Text("APPEARANCE & THEME")
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("FLOATING ASSISTANT PANEL THEME")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                Text("Select the visual appearance of the floating DOOM & Gemini assistant panel. The main application permanently retains its carbon-black control center design.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+            }
 
             HStack(spacing: DoomTheme.Spacing.m) {
                 // Dark Theme Card
@@ -51,7 +57,7 @@ public struct DoomSettingsView: View {
                     theme: .dark,
                     title: "Dark Carbon & Emerald",
                     subtitle: "Deep carbon-black canvas, graphite surfaces & vibrant emerald accents.",
-                    isSelected: model.appTheme == .dark
+                    isSelected: model.panelTheme == .dark
                 )
 
                 // Light Theme Card
@@ -59,7 +65,7 @@ public struct DoomSettingsView: View {
                     theme: .light,
                     title: "Light High-Contrast",
                     subtitle: "Crisp white canvas, high-contrast typography & refined emerald accents.",
-                    isSelected: model.appTheme == .light
+                    isSelected: model.panelTheme == .light
                 )
             }
         }
@@ -75,7 +81,7 @@ public struct DoomSettingsView: View {
     ) -> some View {
         Button(action: {
             withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                model.setTheme(theme)
+                model.setPanelTheme(theme)
             }
         }) {
             VStack(alignment: .leading, spacing: DoomTheme.Spacing.s) {

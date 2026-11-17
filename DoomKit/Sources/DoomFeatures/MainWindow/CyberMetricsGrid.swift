@@ -104,11 +104,12 @@ public struct HolographicKpiCard: View {
                 Spacer()
             }
 
-            // Numerical Value
+            // Numerical Value with animated transition
             Text(value)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
                 .contentTransition(.numericText())
+                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: value)
 
             // Subtitle
             Text(subtitle)
@@ -125,10 +126,19 @@ public struct HolographicKpiCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .stroke(DoomCarbonEmeraldTheme.border, lineWidth: 1)
+                .stroke(
+                    isHovered ? accentColor.opacity(0.5) : DoomCarbonEmeraldTheme.border,
+                    lineWidth: 1
+                )
+        )
+        .shadow(
+            color: isHovered ? accentColor.opacity(0.15) : Color.clear,
+            radius: 6,
+            y: 2
         )
         .onHover { hovering in
             isHovered = hovering
         }
+        .animation(.easeInOut(duration: 0.2), value: isHovered)
     }
 }
