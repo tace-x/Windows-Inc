@@ -49,6 +49,7 @@ public struct PanelView: View {
     public let currentTheme: AppTheme
     public let panelOpacity: Double
     public let geminiWebController: GeminiWebController?
+    public let autoModeViewModel: AutoModeViewModel?
     public let onModeChanged: ((PanelMode) -> Void)?
     public let onThemeChanged: ((AppTheme) -> Void)?
     public let onOpacityChanged: ((Double) -> Void)?
@@ -74,6 +75,7 @@ public struct PanelView: View {
         currentTheme: AppTheme = .dark,
         panelOpacity: Double = 1.0,
         geminiWebController: GeminiWebController? = nil,
+        autoModeViewModel: AutoModeViewModel? = nil,
         onModeChanged: ((PanelMode) -> Void)? = nil,
         onThemeChanged: ((AppTheme) -> Void)? = nil,
         onOpacityChanged: ((Double) -> Void)? = nil,
@@ -95,6 +97,7 @@ public struct PanelView: View {
         self.currentTheme = currentTheme
         self.panelOpacity = panelOpacity
         self.geminiWebController = geminiWebController
+        self.autoModeViewModel = autoModeViewModel
         self.onModeChanged = onModeChanged
         self.onThemeChanged = onThemeChanged
         self.onOpacityChanged = onOpacityChanged
@@ -133,29 +136,37 @@ public struct PanelView: View {
                     inlineStatusNoticeView(statusNotice)
                 }
 
-                #if canImport(WebKit) && canImport(AppKit)
-                if activeMode == .gemini, let controller = geminiWebController {
-                    GeminiWebView(
-                        controller: controller,
-                        currentTheme: currentTheme,
-                        opacity: panelOpacity,
-                        onOpacityChanged: onOpacityChanged,
-                        onOpenInSafari: onOpenInSafari,
-                        onCopyHandoff: { text in
-                            let pb = NSPasteboard.general
-                            pb.clearContents()
-                            pb.setString(text, forType: .string)
-                        }
+                if activeMode == .auto, let autoModeViewModel = autoModeViewModel {
+                    AutoModeView(
+                        viewModel: autoModeViewModel,
+                        currentTheme: currentTheme
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
+                    #if canImport(WebKit) && canImport(AppKit)
+                    if activeMode == .gemini, let controller = geminiWebController {
+                        GeminiWebView(
+                            controller: controller,
+                            currentTheme: currentTheme,
+                            opacity: panelOpacity,
+                            onOpacityChanged: onOpacityChanged,
+                            onOpenInSafari: onOpenInSafari,
+                            onCopyHandoff: { text in
+                                let pb = NSPasteboard.general
+                                pb.clearContents()
+                                pb.setString(text, forType: .string)
+                            }
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        doomContentBody
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    #else
                     doomContentBody
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    #endif
                 }
-                #else
-                doomContentBody
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                #endif
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -317,7 +328,7 @@ public struct PanelView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Segmented mode switcher: DOOM | GEMINI
+                // Segmented mode switcher: DOOM | GEMINI | AUTO
                 HStack(spacing: 2) {
                     ForEach(PanelMode.allCases) { mode in
                         Button(action: { onModeChanged?(mode) }) {
@@ -387,7 +398,7 @@ public struct PanelView: View {
     }
 
     private var isBusy: Bool {
-        if activeMode == .gemini {
+        if activeMode != .doom {
             return false
         }
         switch state {

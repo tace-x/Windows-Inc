@@ -7,11 +7,13 @@ struct AutonomousTaskTests {
 
     @Test("PanelMode enum cases and display names")
     func testPanelMode() {
-        #expect(PanelMode.allCases.count == 2)
+        #expect(PanelMode.allCases.count == 3)
         #expect(PanelMode.doom.rawValue == "DOOM")
         #expect(PanelMode.gemini.rawValue == "GEMINI")
+        #expect(PanelMode.auto.rawValue == "AUTO")
         #expect(PanelMode.doom.displayName == "DOOM")
         #expect(PanelMode.gemini.displayName == "GEMINI")
+        #expect(PanelMode.auto.displayName == "AUTO")
     }
 
     @Test("PermissionLevel ordering and hierarchy")

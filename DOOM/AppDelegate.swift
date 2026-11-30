@@ -275,6 +275,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let credentialStore: any CredentialStoring
     let geminiClient: any AIResponding
     let masterCopyEngine: MasterCopyEngine
+    let autoKeyboardService: GlobalKeyboardEventService
+    let autoTypingCoordinator: AutoTypingCoordinator
 
     @ObservationIgnored var openWindowAction: (() -> Void)?
     @ObservationIgnored private var lastPanelToggleInstant: ContinuousClock.Instant = .now - .seconds(10)
@@ -376,7 +378,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.masterCopyEngine = copyEngine
 
-        let controller = PanelController(assistant: assistant)
+        let keyboardService = GlobalKeyboardEventService(
+            permissions: perms,
+            ownProcessIdentifier: ProcessInfo.processInfo.processIdentifier,
+            ownBundleIdentifier: loadedContext.configuration.bundleIdentifier
+        )
+        self.autoKeyboardService = keyboardService
+        let coordinator = AutoTypingCoordinator(keyboardService: keyboardService)
+        self.autoTypingCoordinator = coordinator
+        let controller = PanelController(assistant: assistant, autoTypingCoordinator: coordinator)
         controller.activeMode = prefs.activePanelMode
         controller.currentTheme = prefs.panelTheme
         controller.panelOpacity = prefs.panelOpacity
@@ -582,6 +592,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.mainWindowModel = MainWindowModel(context: loadedContext, dependencies: dependencies)
 
         super.init()
+
+        coordinator.onActiveExecutionChanged = { [weak self] isActive in
+            MainActor.assumeIsolated {
+                self?.updateAutoModeActivityAssertion(isActive: isActive)
+            }
+        }
 
         controller.onThemeChangedHandler = { [prefs, weak self] newTheme in
             prefs.panelTheme = newTheme
@@ -847,6 +863,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         shortcutMonitor.refreshAfterPermissionChange()
+        autoTypingCoordinator.refreshPermissions()
         Task { @MainActor [weak self] in
             guard let self = self else { return }
             await self.mainWindowModel.refresh()
@@ -859,11 +876,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        autoTypingCoordinator.handleApplicationWillTerminate()
         shortcutMonitor.stop()
         lifecycleLogger.info("Application will terminate")
     }
 
     @ObservationIgnored private var nativeMainWindow: NSWindow?
+    @ObservationIgnored private var autoModeActivityAssertion: NSObjectProtocol?
+
+    private func updateAutoModeActivityAssertion(isActive: Bool) {
+        if isActive {
+            if autoModeActivityAssertion == nil {
+                autoModeActivityAssertion = ProcessInfo.processInfo.beginActivity(
+                    options: [.userInitiated, .latencyCritical],
+                    reason: "DOOM AUTO active keyboard replacement"
+                )
+                lifecycleLogger.notice("Acquired DOOM AUTO process activity assertion")
+            }
+        } else if let token = autoModeActivityAssertion {
+            ProcessInfo.processInfo.endActivity(token)
+            autoModeActivityAssertion = nil
+            lifecycleLogger.notice("Released DOOM AUTO process activity assertion")
+        }
+    }
 
     func openMainWindow() {
         NSApp.activate()

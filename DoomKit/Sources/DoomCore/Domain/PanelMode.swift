@@ -4,6 +4,7 @@ import Foundation
 public enum PanelMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case doom = "DOOM"
     case gemini = "GEMINI"
+    case auto = "AUTO"
 
     public var id: String { rawValue }
 
@@ -11,6 +12,7 @@ public enum PanelMode: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .doom: return "DOOM"
         case .gemini: return "GEMINI"
+        case .auto: return "AUTO"
         }
     }
 }

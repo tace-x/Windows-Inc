@@ -15,6 +15,9 @@ public final class PanelController: NSObject, NSWindowDelegate {
             }
         }
     }
+    public var isPanelVisible: Bool {
+        isVisible
+    }
     public private(set) var visibility: LocalOverlayVisibility = .hiddenByUser
     public var userOrigin: CGPoint?
 
@@ -41,6 +44,10 @@ public final class PanelController: NSObject, NSWindowDelegate {
 
     public var activeMode: PanelMode = .doom
     public let geminiWebController: GeminiWebController
+    /// Non-owning observation reference to the application-lifetime AUTO coordinator.
+    /// Closing, hiding, or destroying `PanelController` must never alter AUTO execution.
+    public weak var autoTypingCoordinator: AutoTypingCoordinator?
+    public var autoModeViewModel: AutoTypingCoordinator? { autoTypingCoordinator }
 
     public var onCancelHandler: (() -> Void)?
     public var onCloseHandler: (() -> Void)?
@@ -62,9 +69,13 @@ public final class PanelController: NSObject, NSWindowDelegate {
 
     public let assistant: AssistantController?
 
-    public init(assistant: AssistantController? = nil) {
+    public init(
+        assistant: AssistantController? = nil,
+        autoTypingCoordinator: AutoTypingCoordinator? = nil
+    ) {
         self.assistant = assistant
         self.geminiWebController = GeminiWebController()
+        self.autoTypingCoordinator = autoTypingCoordinator
         super.init()
 
         self.geminiWebController.applyTheme(self.currentTheme)
@@ -77,11 +88,20 @@ public final class PanelController: NSObject, NSWindowDelegate {
         installScreenChangeObserver()
     }
 
+    public convenience init(
+        assistant: AssistantController? = nil,
+        autoModeViewModel: AutoTypingCoordinator
+    ) {
+        self.init(assistant: assistant, autoTypingCoordinator: autoModeViewModel)
+    }
+
     public func setMode(_ mode: PanelMode) {
         guard self.activeMode != mode else { return }
         self.activeMode = mode
         if mode == .gemini {
             _ = geminiWebController.ensureWebViewCreated()
+        } else if mode == .auto {
+            autoTypingCoordinator?.reconnectPanelView()
         }
 
         if let p = panel {
@@ -318,6 +338,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
             currentTheme: self.currentTheme,
             panelOpacity: self.panelOpacity,
             geminiWebController: self.geminiWebController,
+            autoModeViewModel: self.autoTypingCoordinator,
             onModeChanged: { [weak self] newMode in
                 self?.setMode(newMode)
             },
@@ -418,6 +439,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
         p.orderFrontRegardless()
         self.isVisible = true
         self.visibility = .visibleInteractive
+        autoTypingCoordinator?.setPanelVisibility(true)
     }
 
     public func hide() {
@@ -429,6 +451,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
         p.orderOut(nil)
         self.isVisible = false
         self.visibility = (isPrivacyModeEnabled && hideLocallyFallbackEnabled) ? .hiddenByLocalFallback : .hiddenByUser
+        autoTypingCoordinator?.setPanelVisibility(false)
     }
 
     public func toggle() {
@@ -478,6 +501,16 @@ public final class PanelController: NSObject, NSWindowDelegate {
     }
 
     // MARK: - NSWindowDelegate
+
+    public func windowWillClose(_ notification: Notification) {
+        self.isVisible = false
+        self.visibility = (isPrivacyModeEnabled && hideLocallyFallbackEnabled) ? .hiddenByLocalFallback : .hiddenByUser
+        autoTypingCoordinator?.setPanelVisibility(false)
+    }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        // Non-activating panel focus loss must never interrupt active AUTO execution.
+    }
 
     public func windowDidMove(_ notification: Notification) {
         guard let p = panel, p.wasMovedByUser else { return }
