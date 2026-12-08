@@ -31,7 +31,12 @@ public struct DoomSettingsView: View {
             // 3. Smart Paste Mode
             smartPasteCard
 
-            // 4. Global Keyboard Shortcuts
+            // 4. OCR Display Selection (shown when multiple displays are connected)
+            if model.availableOCRDisplays.count > 1 {
+                ocrDisplaySelectionCard
+            }
+
+            // 5. Global Keyboard Shortcuts
             shortcutsCard
 
             // 4. Privacy & Display Exclusion
@@ -273,6 +278,84 @@ public struct DoomSettingsView: View {
         .carbonCard(cornerRadius: 10)
     }
 
+    private var ocrDisplaySelectionCard: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("OCR CAPTURE DISPLAY")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                Text("Choose which display Control + M captures when multiple monitors are connected.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+            }
+
+            VStack(spacing: DoomTheme.Spacing.xs) {
+                ocrDisplayOptionRow(
+                    title: "Active Display (Follow Cursor)",
+                    subtitle: "Automatically captures the display currently containing your mouse pointer.",
+                    isSelected: model.preferredOCRDisplayID == nil
+                ) {
+                    model.setPreferredOCRDisplay(nil)
+                }
+
+                ForEach(model.availableOCRDisplays) { display in
+                    ocrDisplayOptionRow(
+                        title: display.name,
+                        subtitle: display.displaySummary,
+                        isSelected: model.preferredOCRDisplayID == display.displayID
+                    ) {
+                        model.setPreferredOCRDisplay(display.displayID)
+                    }
+                }
+            }
+        }
+        .padding(DoomTheme.Spacing.m)
+        .carbonCard(cornerRadius: 10)
+    }
+
+    private func ocrDisplayOptionRow(
+        title: String,
+        subtitle: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: DoomTheme.Spacing.s) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(isSelected ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                }
+
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                isSelected
+                    ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.10)
+                    : DoomCarbonEmeraldTheme.elevatedSurface
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(
+                        isSelected ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.border,
+                        lineWidth: isSelected ? 1.25 : 1
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private var shortcutsCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("GLOBAL KEYBOARD SHORTCUTS")
@@ -298,8 +381,24 @@ public struct DoomSettingsView: View {
 
                 shortcutRow(
                     title: "Toggle Floating Assistant Panel",
-                    shortcut: "⌃ ⇧ H",
+                    shortcut: "⌃ ⇧ B",
                     description: "Instantly display or dismiss the native floating \(BrandIdentity.appName) workspace."
+                )
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                shortcutRow(
+                    title: "Full-Screen OCR to Clipboard",
+                    shortcut: "⌃ M",
+                    description: "Capture the selected display via Vision OCR and copy extracted text directly to the system clipboard."
+                )
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                shortcutRow(
+                    title: "Toggle AUTO Typing",
+                    shortcut: "⌃ X",
+                    description: "Starts, pauses, resumes from the exact position, or restarts AUTO typing globally (even when the panel is hidden)."
                 )
 
                 Divider().background(DoomCarbonEmeraldTheme.border)

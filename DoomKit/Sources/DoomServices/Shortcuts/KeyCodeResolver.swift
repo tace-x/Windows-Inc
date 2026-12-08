@@ -5,18 +5,25 @@ import Carbon
 
 public enum KeyCodeResolver {
     public static let fallbackKeyCodeH: UInt32 = 4 // kVK_ANSI_H
+    public static let fallbackKeyCodeB: UInt32 = 11 // kVK_ANSI_B
+    public static let fallbackKeyCodeM: UInt32 = 46 // kVK_ANSI_M
+    public static let fallbackKeyCodeX: UInt32 = 7 // kVK_ANSI_X
     public static let fallbackKeyCodeC: UInt32 = 8 // kVK_ANSI_C
     public static let fallbackKeyCodeV: UInt32 = 9 // kVK_ANSI_V
 
     /// Pure resolution function over an injected mapping table (SHORTCUT-T-08)
-    public static func resolveKeyCode(for targetChar: Character, using table: [UInt16: Character]) -> (keyCode: UInt32, didFallback: Bool) {
+    public static func resolveKeyCode(
+        for targetChar: Character,
+        using table: [UInt16: Character],
+        fallback: UInt32 = fallbackKeyCodeH
+    ) -> (keyCode: UInt32, didFallback: Bool) {
         let lowerTarget = Character(targetChar.lowercased())
         for (code, char) in table {
             if Character(char.lowercased()) == lowerTarget {
                 return (UInt32(code), false)
             }
         }
-        return (fallbackKeyCodeH, true)
+        return (fallback, true)
     }
 
     #if canImport(Carbon)
@@ -70,6 +77,24 @@ public enum KeyCodeResolver {
 
             return (fallback, true)
         }
+    }
+
+    /// Resolves virtual key code for character "b" in the current ASCII-capable layout.
+    @MainActor
+    public static func currentKeyCodeForB() -> (keyCode: UInt32, didFallback: Bool) {
+        currentKeyCode(for: "b", fallback: fallbackKeyCodeB)
+    }
+
+    /// Resolves virtual key code for character "m" in the current ASCII-capable layout.
+    @MainActor
+    public static func currentKeyCodeForM() -> (keyCode: UInt32, didFallback: Bool) {
+        currentKeyCode(for: "m", fallback: fallbackKeyCodeM)
+    }
+
+    /// Resolves virtual key code for character "x" in the current ASCII-capable layout.
+    @MainActor
+    public static func currentKeyCodeForX() -> (keyCode: UInt32, didFallback: Bool) {
+        currentKeyCode(for: "x", fallback: fallbackKeyCodeX)
     }
 
     /// Resolves virtual key code for character "h" in the current ASCII-capable layout.

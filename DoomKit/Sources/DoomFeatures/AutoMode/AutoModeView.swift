@@ -67,7 +67,7 @@ public struct AutoModeView: View {
 
     private var statusHeaderBar: some View {
         HStack(spacing: DoomTheme.Spacing.xs) {
-            // Explicit ACTIVE / STOPPED / PAUSED / COMPLETED Indicator Pill
+            // Explicit RUNNING / PAUSED / COMPLETED / READY / CANCELLED / ERROR Indicator Pill
             HStack(spacing: 6) {
                 Circle()
                     .fill(statusIndicatorColor)
@@ -79,7 +79,7 @@ public struct AutoModeView: View {
                         radius: 4
                     )
 
-                Text(viewModel.status.badgeTitle)
+                Text(viewModel.executionState.displayTitle)
                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     .tracking(0.8)
                     .foregroundStyle(statusTextColor)
@@ -92,7 +92,7 @@ public struct AutoModeView: View {
                 Capsule()
                     .stroke(statusIndicatorColor.opacity(viewModel.isActive ? 0.55 : 0.28), lineWidth: 1)
             )
-            .accessibilityLabel("Auto mode status: \(viewModel.status.badgeTitle)")
+            .accessibilityLabel("Auto mode status: \(viewModel.executionState.displayTitle)")
             .help("Event tap: installed=\(viewModel.isEventTapInstalled ? "yes" : "no"), enabled=\(viewModel.isEventTapEnabled ? "yes" : "no"), runLoop=\(viewModel.isRunLoopSourceAttached ? "attached" : "detached")")
 
             if viewModel.hasStartMarker && viewModel.markerCount == 1 {
@@ -443,7 +443,7 @@ public struct AutoModeView: View {
                             : DoomCarbonEmeraldTheme.textMuted(for: currentTheme)
                     )
 
-                Text(viewModel.isActive ? "1 key = 1 char active" : "Direct keys · No clipboard")
+                Text(footerStatusHint)
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(DoomCarbonEmeraldTheme.textSec(for: currentTheme))
                     .lineLimit(1)
@@ -454,15 +454,36 @@ public struct AutoModeView: View {
 
     // MARK: - Styling Helpers
 
+    private var footerStatusHint: String {
+        switch viewModel.executionState {
+        case .running:
+            return "RUNNING · ⌃X pause"
+        case .paused:
+            return "PAUSED · ⌃X resume"
+        case .completed:
+            return "COMPLETED · ⌃X restart"
+        case .cancelled:
+            return "CANCELLED"
+        case .error:
+            return "Direct keys · Check status"
+        case .ready:
+            return "Direct keys · ⌃X toggle"
+        }
+    }
+
     private var statusIndicatorColor: Color {
-        switch viewModel.status {
-        case .active:
+        switch viewModel.executionState {
+        case .running:
             return DoomCarbonEmeraldTheme.emerald(for: currentTheme)
         case .completed:
             return DoomCarbonEmeraldTheme.brightEmerald
-        case .pausedDueToTextChange:
+        case .paused:
             return DoomCarbonEmeraldTheme.warning
-        case .stopped:
+        case .error:
+            return DoomCarbonEmeraldTheme.error
+        case .cancelled:
+            return DoomCarbonEmeraldTheme.textMuted(for: currentTheme)
+        case .ready:
             return viewModel.isPermissionGranted
                 ? DoomCarbonEmeraldTheme.textMuted(for: currentTheme)
                 : DoomCarbonEmeraldTheme.warning
@@ -470,12 +491,14 @@ public struct AutoModeView: View {
     }
 
     private var statusTextColor: Color {
-        switch viewModel.status {
-        case .active, .completed:
+        switch viewModel.executionState {
+        case .running, .completed:
             return DoomCarbonEmeraldTheme.emerald(for: currentTheme)
-        case .pausedDueToTextChange:
+        case .paused:
             return DoomCarbonEmeraldTheme.warning
-        case .stopped:
+        case .error:
+            return DoomCarbonEmeraldTheme.error
+        case .cancelled, .ready:
             return DoomCarbonEmeraldTheme.textSec(for: currentTheme)
         }
     }
@@ -483,6 +506,9 @@ public struct AutoModeView: View {
     private var statusBadgeBackground: Color {
         if viewModel.isActive {
             return DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(currentTheme == .dark ? 0.14 : 0.10)
+        }
+        if viewModel.executionState == .paused {
+            return DoomCarbonEmeraldTheme.warning.opacity(currentTheme == .dark ? 0.12 : 0.08)
         }
         return DoomCarbonEmeraldTheme.card(for: currentTheme)
     }

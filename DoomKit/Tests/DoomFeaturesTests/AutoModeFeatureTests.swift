@@ -307,7 +307,7 @@ struct AutoModeFeatureTests {
         #expect(autoManager.simulatePhysicalKeypress() == "l")
         #expect(autoVM.currentCharacterIndex == 3)
 
-        // Hide floating panel (Control+Shift+H / Close): only panel visibility changes
+        // Hide floating panel (Control+Shift+B / Close): only panel visibility changes
         controller.hide()
         #expect(controller.isPanelVisible == false)
         #expect(controller.isVisible == false)
@@ -530,6 +530,123 @@ struct AutoModeFeatureTests {
         #expect(coordinator.rawText == "a = \"  spaced\"\nb = 2")
         coordinator.start()
         #expect(manager.simulatePhysicalKeypress() == "a")
+    }
+
+    @Test("Control+X shortcut toggles Ready -> Running -> Paused -> Running -> Completed -> Start from beginning, and respects Cancelled and hidden panel")
+    func testControlXToggleTransitionsAndHiddenPanel() {
+        let manager = MockAutoKeyboardManager()
+        let coordinator = AutoTypingCoordinator(keyboardService: manager, initialText: "Prefix|Hello\nWorld")
+        let controller = PanelController(autoTypingCoordinator: coordinator)
+        controller.setMode(.auto)
+
+        // Initial Ready state
+        #expect(coordinator.executionState == .ready)
+        #expect(coordinator.executionState.displayTitle == "READY")
+        #expect(coordinator.isAutoActive == false)
+
+        // 1. Ready -> Ctrl+X -> Running (works while floating panel is hidden)
+        #expect(controller.isVisible == false)
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.executionState == .running)
+        #expect(coordinator.executionState.displayTitle == "RUNNING")
+        #expect(coordinator.isAutoActive == true)
+        #expect(manager.isIntercepting == true)
+        #expect(manager.startCallCount == 1)
+
+        // Emit first 3 characters ("Hel")
+        #expect(manager.simulatePhysicalKeypress() == "H")
+        #expect(manager.simulatePhysicalKeypress() == "e")
+        #expect(manager.simulatePhysicalKeypress() == "l")
+        #expect(coordinator.currentCharacterIndex == 3)
+
+        // 2. Running -> Ctrl+X -> Paused immediately while hidden (preserves exact position, marker, and text)
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.status == .paused)
+        #expect(coordinator.executionState == .paused)
+        #expect(coordinator.executionState.displayTitle == "PAUSED")
+        #expect(coordinator.isAutoActive == false)
+        #expect(manager.isIntercepting == false)
+        #expect(coordinator.currentCharacterIndex == 3)
+        #expect(coordinator.rawText == "Prefix|Hello\nWorld")
+        #expect(coordinator.hasStartMarker == true)
+
+        // Attempting trigger/keypress while paused emits zero queued characters and leaves index at 3
+        #expect(manager.simulatePhysicalKeypress() == nil)
+        #expect(manager.onKeyTrigger?() == nil)
+        #expect(coordinator.currentCharacterIndex == 3)
+
+        // Show panel: PAUSED state and index are faithfully reflected without auto-restarting
+        controller.show(deliberateUserAction: true)
+        #expect(coordinator.executionState == .paused)
+        #expect(coordinator.currentCharacterIndex == 3)
+        controller.hide()
+
+        // 3. Paused -> Ctrl+X -> Running (resumes at index 3 = "l", zero skips, zero duplicates)
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.executionState == .running)
+        #expect(manager.isIntercepting == true)
+        #expect(coordinator.currentCharacterIndex == 3)
+
+        let remainingExpected = Array("lo\nWorld")
+        for expectedChar in remainingExpected {
+            #expect(manager.simulatePhysicalKeypress() == expectedChar)
+        }
+        #expect(String(manager.emittedCharacters) == "Hello\nWorld")
+        #expect(coordinator.status == .completed)
+        #expect(coordinator.executionState == .completed)
+        #expect(coordinator.executionState.displayTitle == "COMPLETED")
+        #expect(manager.isIntercepting == false)
+
+        // 4. Completed -> Ctrl+X -> Start from beginning (rewinds after `|` marker and starts running)
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.executionState == .running)
+        #expect(coordinator.currentCharacterIndex == 0)
+        #expect(manager.isIntercepting == true)
+        #expect(manager.simulatePhysicalKeypress() == "H")
+        #expect(coordinator.currentCharacterIndex == 1)
+
+        // Existing Stop and Restart buttons continue to work alongside Ctrl+X
+        coordinator.stop()
+        #expect(coordinator.executionState == .paused)
+        #expect(coordinator.currentCharacterIndex == 1)
+        coordinator.start()
+        #expect(coordinator.executionState == .running)
+        #expect(manager.simulatePhysicalKeypress() == "e")
+
+        // 5. Cancelled -> Ctrl+X -> Remain cancelled
+        coordinator.cancel()
+        #expect(coordinator.status == .cancelled)
+        #expect(coordinator.executionState == .cancelled)
+        #expect(coordinator.executionState.displayTitle == "CANCELLED")
+        #expect(manager.isIntercepting == false)
+
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.status == .cancelled)
+        #expect(coordinator.executionState == .cancelled)
+        #expect(manager.isIntercepting == false)
+        #expect(manager.simulatePhysicalKeypress() == nil)
+
+        // Explicit RESTART clears Cancelled back to Ready
+        coordinator.restart()
+        #expect(coordinator.executionState == .ready)
+        #expect(coordinator.currentCharacterIndex == 0)
+
+        // 6. Error state preserves text and recovers via Ctrl+X when fixed
+        manager.permissionGranted = false
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.executionState == .error)
+        #expect(coordinator.executionState.displayTitle == "ERROR")
+        #expect(coordinator.rawText == "Prefix|Hello\nWorld")
+
+        manager.permissionGranted = true
+        coordinator.toggleViaShortcut()
+        #expect(coordinator.executionState == .running)
+        #expect(manager.simulatePhysicalKeypress() == "H")
+
+        // AutoModeView instantiates across running/paused/completed states without error
+        _ = AutoModeView(viewModel: coordinator, currentTheme: .dark)
+        coordinator.pause()
+        _ = AutoModeView(viewModel: coordinator, currentTheme: .light)
     }
     #endif
 }

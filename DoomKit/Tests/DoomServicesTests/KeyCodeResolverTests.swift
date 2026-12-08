@@ -23,6 +23,18 @@ struct KeyCodeResolverTests {
         #expect(dvorakCode == 44)
         #expect(!dvorakFallback)
 
+        let (usCodeB, usFallbackB) = KeyCodeResolver.resolveKeyCode(for: "b", using: [11: "b", 46: "m"], fallback: KeyCodeResolver.fallbackKeyCodeB)
+        #expect(usCodeB == 11)
+        #expect(!usFallbackB)
+
+        let (usCodeM, usFallbackM) = KeyCodeResolver.resolveKeyCode(for: "m", using: [11: "b", 46: "m"], fallback: KeyCodeResolver.fallbackKeyCodeM)
+        #expect(usCodeM == 46)
+        #expect(!usFallbackM)
+
+        let (usCodeX, usFallbackX) = KeyCodeResolver.resolveKeyCode(for: "x", using: [7: "x", 11: "b", 46: "m"], fallback: KeyCodeResolver.fallbackKeyCodeX)
+        #expect(usCodeX == 7)
+        #expect(!usFallbackX)
+
         // Missing character table -> fallback to 4 and didFallback true
         let incompleteTable: [UInt16: Character] = [
             0: "a", 1: "b", 2: "c"
@@ -34,10 +46,17 @@ struct KeyCodeResolverTests {
 
     #if canImport(Carbon)
     @MainActor
-    @Test("Current ASCII layout keycode resolution returns valid keycode")
+    @Test("Current ASCII layout keycode resolution returns distinct valid keycodes for B, M, and X")
     func testCurrentLayoutResolution() {
-        let (keyCode, _) = KeyCodeResolver.currentKeyCodeForH()
-        #expect(keyCode < 128)
+        let (keyCodeB, _) = KeyCodeResolver.currentKeyCodeForB()
+        let (keyCodeM, _) = KeyCodeResolver.currentKeyCodeForM()
+        let (keyCodeX, _) = KeyCodeResolver.currentKeyCodeForX()
+        #expect(keyCodeB < 128)
+        #expect(keyCodeM < 128)
+        #expect(keyCodeX < 128)
+        #expect(keyCodeB != keyCodeM)
+        #expect(keyCodeB != keyCodeX)
+        #expect(keyCodeM != keyCodeX)
     }
     #endif
 }

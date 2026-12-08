@@ -169,8 +169,13 @@ check_pattern "R-NO-OPENURL" "NSWorkspace\.shared\.open|openURL|OpenURLAction" D
 # R-NO-FILE-WRITING: FileManager, write(to:, and temporaryDirectory forbidden in production code (SEC-05)
 check_pattern "R-NO-FILE-WRITING" "FileManager|write\(to:|temporaryDirectory" DoomKit/Sources DOOM
 
-# R-NO-SCREENCAPTUREKIT: ScreenCaptureKit forbidden in production sources (SEC-09)
-check_pattern "R-NO-SCREENCAPTUREKIT" "ScreenCaptureKit" DoomKit/Sources DOOM
+# R-OWN-SCREENCAPTUREKIT: ScreenCaptureKit allowed only in ScreenDisplayCapture.swift
+for file in $(grep -rl "ScreenCaptureKit" DoomKit/Sources DOOM 2>/dev/null || true); do
+    if [ "$file" != "DoomKit/Sources/DoomServices/OCR/ScreenDisplayCapture.swift" ]; then
+        echo "FAIL [R-OWN-SCREENCAPTUREKIT]: ScreenCaptureKit found outside ScreenDisplayCapture.swift: $file" >&2
+        VIOLATIONS=$((VIOLATIONS + 1))
+    fi
+done
 
 if [ ${VIOLATIONS} -gt 0 ]; then
     echo "Review checks failed with ${VIOLATIONS} violation(s)." >&2

@@ -69,10 +69,43 @@ struct ShortcutManagerTests {
         #expect(manager.shouldOwnLocalCommandShortcut(isOwnApplication: true, isFloatingPanelKey: false, isSyntheticSelfCopy: false) == false)
         #expect(manager.shouldOwnLocalCommandShortcut(isOwnApplication: true, isFloatingPanelKey: true, isSyntheticSelfCopy: true) == false)
 
-        // Conflict report accurately surfaces -9878 without crashing
+        // Conflict report accurately surfaces -9878 without crashing and lists Control+Shift+B and Control+M
         let report = manager.activeConflictReport()
         let toggleEntry = report.entries.first { $0.identifier == .togglePanel }
         #expect(toggleEntry?.isAvailable == false)
+        #expect(toggleEntry?.displayShortcut == "⌃ ⇧ B")
         #expect(toggleEntry?.conflictReason?.contains("-9878") == true)
+        #expect(toggleEntry?.conflictReason?.contains("Control+Shift+B") == true)
+
+        let ocrEntry = report.entries.first { $0.identifier == .ocrCapture }
+        #expect(ocrEntry?.displayShortcut == "⌃ M")
+        #expect(ocrEntry?.isAvailable == true)
+
+        let autoEntry = report.entries.first { $0.identifier == .autoToggle }
+        #expect(autoEntry?.displayShortcut == "⌃ X")
+        #expect(autoEntry?.ownershipPolicy == .exclusiveGlobalHotKey)
+        #expect(autoEntry?.isAvailable == true)
+    }
+
+    @Test("ShortcutManager surfaces Control+X Carbon conflict accurately without crashing")
+    func testAutoToggleConflictReporting() {
+        let manager = ShortcutManager(
+            monitor: MockMonitor(
+                status: ShortcutStatus(
+                    activation: .active,
+                    panelToggle: .available,
+                    ocrCapture: .available,
+                    autoToggle: .unavailable(status: -9878)
+                )
+            )
+        )
+        manager.start()
+
+        let report = manager.activeConflictReport()
+        let autoEntry = report.entries.first { $0.identifier == .autoToggle }
+        #expect(autoEntry?.isAvailable == false)
+        #expect(autoEntry?.displayShortcut == "⌃ X")
+        #expect(autoEntry?.conflictReason?.contains("Control+X") == true)
+        #expect(autoEntry?.conflictReason?.contains("-9878") == true)
     }
 }

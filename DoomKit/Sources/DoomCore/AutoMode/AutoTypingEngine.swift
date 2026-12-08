@@ -32,9 +32,9 @@ public final class AutoTypingEngine {
     public var canStart: Bool {
         guard tracker.parsedResult.isValidToStart else { return false }
         switch status {
-        case .stopped, .pausedDueToTextChange:
+        case .stopped, .paused, .pausedDueToTextChange:
             return tracker.hasRemaining
-        case .active, .completed:
+        case .active, .completed, .cancelled:
             return false
         }
     }
@@ -57,13 +57,16 @@ public final class AutoTypingEngine {
             return true
         }
 
+        let shouldPreserve = (status != .completed && status != .cancelled) && configuration.preserveProgressOnStop
         tracker.update(
             rawText: newText,
             marker: configuration.markerCharacter,
-            preserveProgress: status != .completed && configuration.preserveProgressOnStop
+            preserveProgress: shouldPreserve
         )
 
-        if status == .completed && tracker.hasRemaining {
+        if status == .cancelled {
+            status = .stopped
+        } else if status == .completed && tracker.hasRemaining {
             status = .stopped
         }
         return false
@@ -94,10 +97,22 @@ public final class AutoTypingEngine {
         }
     }
 
+    /// Pauses active processing immediately while preserving exact character index, marker, and text.
+    public func pause() {
+        if status == .active {
+            status = .paused
+        }
+    }
+
+    /// Cancels the AUTO session while preserving prepared text; cancelled state remains cancelled on shortcut toggle.
+    public func cancel() {
+        status = .cancelled
+    }
+
     /// Marks AUTO as paused due to an external safety condition while preserving progress.
     public func pauseSafely() {
         if status == .active {
-            status = .stopped
+            status = .paused
         }
     }
 

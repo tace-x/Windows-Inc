@@ -50,6 +50,9 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     private let permissions: any PermissionChecking
     private let pasteboardChangeCountProvider: @MainActor () -> Int
     public var isFloatingPanelKeyProvider: @MainActor () -> Bool
+    /// Synchronous fast-path callback used to toggle/pause AUTO on the exact run-loop turn
+    /// a Carbon hotkey fires so queued key events cannot execute after pausing.
+    public var onAutoToggleImmediate: (@MainActor () -> Void)?
     private var recognizer = ChordRecognizer()
 
     #if canImport(AppKit)
@@ -57,9 +60,15 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     private var globalMonitor: Any?
     #endif
 
+    private static let panelHotKeyID: UInt32 = 1
+    private static let ocrHotKeyID: UInt32 = 2
+    private static let autoHotKeyID: UInt32 = 3
+
     #if canImport(Carbon)
     private var carbonHandlerRef: EventHandlerRef?
-    private var hotKeyRef: EventHotKeyRef?
+    private var panelHotKeyRef: EventHotKeyRef?
+    private var ocrHotKeyRef: EventHotKeyRef?
+    private var autoHotKeyRef: EventHotKeyRef?
     private var isDistributedObserverInstalled: Bool = false
     #endif
 
@@ -87,7 +96,9 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         let isTrusted = permissions.accessibilityState() == .granted
         self.status = ShortcutStatus(
             activation: isTrusted ? .active : .needsAccessibility,
-            panelToggle: .available
+            panelToggle: .available,
+            ocrCapture: .available,
+            autoToggle: .available
         )
     }
 
@@ -120,7 +131,9 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         guard isStarted else { return }
         isStarted = false
 
-        isHotKeyHeld = false
+        isPanelHotKeyHeld = false
+        isOCRHotKeyHeld = false
+        isAutoHotKeyHeld = false
         removeMonitors()
         unregisterCarbonHotKey()
         removeLayoutChangeObserver()
@@ -131,7 +144,9 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         let isTrusted = permissions.accessibilityState() == .granted
         self.status = ShortcutStatus(
             activation: isTrusted ? .active : .needsAccessibility,
-            panelToggle: self.status.panelToggle
+            panelToggle: self.status.panelToggle,
+            ocrCapture: self.status.ocrCapture,
+            autoToggle: self.status.autoToggle
         )
     }
 
@@ -240,7 +255,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         #endif
     }
 
-    // MARK: - Carbon HotKey (Control + Shift + H)
+    // MARK: - Carbon HotKeys (Control + Shift + B, Control + M)
 
     private func registerCarbonHotKey() {
         #if canImport(Carbon)
@@ -270,7 +285,9 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
                 logger.error("Failed to install Carbon event handler with OSStatus: \(installStatus)")
                 self.status = ShortcutStatus(
                     activation: self.status.activation,
-                    panelToggle: .unavailable(status: installStatus)
+                    panelToggle: .unavailable(status: installStatus),
+                    ocrCapture: .unavailable(status: installStatus),
+                    autoToggle: .unavailable(status: installStatus)
                 )
                 return
             }
@@ -278,44 +295,102 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
         unregisterOnlyHotKey()
 
-        // Panel Toggle (Control + Shift + H)
-        let (keyCode, didFallback) = KeyCodeResolver.currentKeyCodeForH()
-        if didFallback {
-            logger.info("Using layout fallback keycode for 'H'")
+        // 1. Panel Toggle (Control + Shift + B)
+        let (panelKeyCode, panelDidFallback) = KeyCodeResolver.currentKeyCodeForB()
+        if panelDidFallback {
+            logger.info("Using layout fallback keycode for 'B'")
         }
 
-        let hotKeyID = EventHotKeyID(signature: OSType(0x444F4F4D), id: 1) // 'DOOM'
-        let regStatus = RegisterEventHotKey(
-            keyCode,
+        let panelHotKeyID = EventHotKeyID(signature: OSType(0x444F4F4D), id: Self.panelHotKeyID) // 'DOOM'
+        let panelRegStatus = RegisterEventHotKey(
+            panelKeyCode,
             UInt32(controlKey | shiftKey),
-            hotKeyID,
+            panelHotKeyID,
             GetEventDispatcherTarget(),
             0,
-            &hotKeyRef
+            &panelHotKeyRef
         )
-
-        if regStatus == noErr {
-            self.status = ShortcutStatus(
-                activation: self.status.activation,
-                panelToggle: .available
-            )
+        let panelState: PanelShortcutState
+        if panelRegStatus == noErr {
+            panelState = .available
         } else {
-            logger.error("RegisterEventHotKey failed with OSStatus: \(regStatus)")
-            self.status = ShortcutStatus(
-                activation: self.status.activation,
-                panelToggle: .unavailable(status: regStatus)
-            )
+            logger.error("RegisterEventHotKey (Control+Shift+B) failed with OSStatus: \(panelRegStatus)")
+            panelState = .unavailable(status: panelRegStatus)
         }
+
+        // 2. OCR Capture (Control + M)
+        let (ocrKeyCode, ocrDidFallback) = KeyCodeResolver.currentKeyCodeForM()
+        if ocrDidFallback {
+            logger.info("Using layout fallback keycode for 'M'")
+        }
+
+        let ocrHotKeyID = EventHotKeyID(signature: OSType(0x444F4F4D), id: Self.ocrHotKeyID)
+        let ocrRegStatus = RegisterEventHotKey(
+            ocrKeyCode,
+            UInt32(controlKey),
+            ocrHotKeyID,
+            GetEventDispatcherTarget(),
+            0,
+            &ocrHotKeyRef
+        )
+        let ocrState: PanelShortcutState
+        if ocrRegStatus == noErr {
+            ocrState = .available
+        } else {
+            logger.error("RegisterEventHotKey (Control+M) failed with OSStatus: \(ocrRegStatus)")
+            ocrState = .unavailable(status: ocrRegStatus)
+        }
+
+        // 3. AUTO Toggle (Control + X)
+        let (autoKeyCode, autoDidFallback) = KeyCodeResolver.currentKeyCodeForX()
+        if autoDidFallback {
+            logger.info("Using layout fallback keycode for 'X'")
+        }
+
+        let autoHotKeyID = EventHotKeyID(signature: OSType(0x444F4F4D), id: Self.autoHotKeyID)
+        let autoRegStatus = RegisterEventHotKey(
+            autoKeyCode,
+            UInt32(controlKey),
+            autoHotKeyID,
+            GetEventDispatcherTarget(),
+            0,
+            &autoHotKeyRef
+        )
+        let autoState: PanelShortcutState
+        if autoRegStatus == noErr {
+            autoState = .available
+        } else {
+            logger.error("RegisterEventHotKey (Control+X) failed with OSStatus: \(autoRegStatus)")
+            autoState = .unavailable(status: autoRegStatus)
+        }
+
+        self.status = ShortcutStatus(
+            activation: self.status.activation,
+            panelToggle: panelState,
+            ocrCapture: ocrState,
+            autoToggle: autoState
+        )
         #endif
     }
 
     private func unregisterOnlyHotKey() {
         #if canImport(Carbon)
-        if let ref = hotKeyRef {
+        if let ref = panelHotKeyRef {
             UnregisterEventHotKey(ref)
-            hotKeyRef = nil
+            panelHotKeyRef = nil
+        }
+        if let ref = ocrHotKeyRef {
+            UnregisterEventHotKey(ref)
+            ocrHotKeyRef = nil
+        }
+        if let ref = autoHotKeyRef {
+            UnregisterEventHotKey(ref)
+            autoHotKeyRef = nil
         }
         #endif
+        isPanelHotKeyHeld = false
+        isOCRHotKeyHeld = false
+        isAutoHotKeyHeld = false
     }
 
     private func unregisterCarbonHotKey() {
@@ -328,16 +403,28 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         #endif
     }
 
-    private var isHotKeyHeld: Bool = false
-    private var lastHotKeyInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private var isPanelHotKeyHeld: Bool = false
+    private var isOCRHotKeyHeld: Bool = false
+    private var isAutoHotKeyHeld: Bool = false
+    private var lastPanelHotKeyInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private var lastOCRHotKeyInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private var lastAutoHotKeyInstant: ContinuousClock.Instant = .now - .seconds(10)
     private var lastHandoffInstant: ContinuousClock.Instant = .now - .seconds(10)
     private let hotKeyDebounceDuration: Duration = .milliseconds(300)
 
     func handleCarbonHotKeyEvent(kind: UInt32, hotKeyID: UInt32 = 1) {
         #if canImport(Carbon)
         if kind == UInt32(kEventHotKeyReleased) {
-            isHotKeyHeld = false
-            logger.debug("Control+Shift+H hotkey released.")
+            if hotKeyID == Self.panelHotKeyID {
+                isPanelHotKeyHeld = false
+                logger.debug("Control+Shift+B hotkey released.")
+            } else if hotKeyID == Self.ocrHotKeyID {
+                isOCRHotKeyHeld = false
+                logger.debug("Control+M hotkey released.")
+            } else if hotKeyID == Self.autoHotKeyID {
+                isAutoHotKeyHeld = false
+                logger.debug("Control+X hotkey released.")
+            }
             return
         }
         guard kind == UInt32(kEventHotKeyPressed) else { return }
@@ -345,19 +432,53 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
         let now = ContinuousClock.now
 
-        if isHotKeyHeld {
-            logger.notice("Ignoring repeat hotkey press while key is held down")
-            return
-        }
-        isHotKeyHeld = true
+        if hotKeyID == Self.panelHotKeyID {
+            if isPanelHotKeyHeld {
+                logger.notice("Ignoring repeat Control+Shift+B press while key is held down")
+                return
+            }
+            isPanelHotKeyHeld = true
 
-        guard now - lastHotKeyInstant >= hotKeyDebounceDuration else {
-            logger.notice("Ignoring duplicate/rapid hotkey press within debounce window")
-            return
+            guard now - lastPanelHotKeyInstant >= hotKeyDebounceDuration else {
+                logger.notice("Ignoring duplicate/rapid Control+Shift+B press within debounce window")
+                return
+            }
+            lastPanelHotKeyInstant = now
+            logger.notice("Control+Shift+B hotkey pressed. Toggling panel.")
+            continuation.yield(.togglePanel)
+        } else if hotKeyID == Self.ocrHotKeyID {
+            if isOCRHotKeyHeld {
+                logger.notice("Ignoring repeat Control+M press while key is held down")
+                return
+            }
+            isOCRHotKeyHeld = true
+
+            guard now - lastOCRHotKeyInstant >= hotKeyDebounceDuration else {
+                logger.notice("Ignoring duplicate/rapid Control+M press within debounce window")
+                return
+            }
+            lastOCRHotKeyInstant = now
+            logger.notice("Control+M hotkey pressed. Activating OCR capture.")
+            continuation.yield(.ocrCapture)
+        } else if hotKeyID == Self.autoHotKeyID {
+            if isAutoHotKeyHeld {
+                logger.notice("Ignoring repeat Control+X press while key is held down")
+                return
+            }
+            isAutoHotKeyHeld = true
+
+            guard now - lastAutoHotKeyInstant >= hotKeyDebounceDuration else {
+                logger.notice("Ignoring duplicate/rapid Control+X press within debounce window")
+                return
+            }
+            lastAutoHotKeyInstant = now
+            logger.notice("Control+X hotkey pressed. Toggling AUTO.")
+            if let onAutoToggleImmediate {
+                onAutoToggleImmediate()
+            } else {
+                continuation.yield(.toggleAuto)
+            }
         }
-        lastHotKeyInstant = now
-        logger.notice("Control+Shift+H hotkey pressed. Toggling panel.")
-        continuation.yield(.togglePanel)
     }
 
     public func handleMasterCopyShortcut() {
@@ -377,17 +498,17 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
     func handleCarbonHotKey() {
         let now = ContinuousClock.now
-        guard now - lastHotKeyInstant >= hotKeyDebounceDuration else {
-            logger.notice("Ignoring duplicate/rapid hotkey press within debounce window")
+        guard now - lastPanelHotKeyInstant >= hotKeyDebounceDuration else {
+            logger.notice("Ignoring duplicate/rapid Control+Shift+B press within debounce window")
             return
         }
-        lastHotKeyInstant = now
-        logger.notice("Control+Shift+H hotkey pressed. Toggling panel.")
+        lastPanelHotKeyInstant = now
+        logger.notice("Control+Shift+B hotkey pressed. Toggling panel.")
         continuation.yield(.togglePanel)
     }
 
     func handleCarbonHotKeyRelease() {
-        isHotKeyHeld = false
+        isPanelHotKeyHeld = false
     }
 
     // MARK: - Keyboard Layout Change Notification

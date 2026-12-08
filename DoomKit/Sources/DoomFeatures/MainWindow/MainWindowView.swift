@@ -2396,8 +2396,18 @@ public struct MainWindowView: View {
                     )
                     shortcutReferenceRow(
                         title: "Toggle Floating Panel",
-                        keys: "⌃ + ⇧ + H",
+                        keys: "⌃ + ⇧ + B",
                         description: "Toggles floating panel visibility while preserving conversation and web session."
+                    )
+                    shortcutReferenceRow(
+                        title: "Full-Screen OCR to Clipboard",
+                        keys: "⌃ + M",
+                        description: "Captures the selected display, extracts text via Vision OCR, and copies it to the clipboard."
+                    )
+                    shortcutReferenceRow(
+                        title: "Toggle AUTO Typing",
+                        keys: "⌃ + X",
+                        description: "Starts, immediately pauses without losing position, resumes, or restarts AUTO typing."
                     )
                 }
             }

@@ -4,7 +4,9 @@ import Foundation
 public enum AutoTypingStatus: String, Equatable, Sendable {
     case stopped
     case active
+    case paused
     case completed
+    case cancelled
     case pausedDueToTextChange
 
     public var badgeTitle: String {
@@ -13,15 +15,44 @@ public enum AutoTypingStatus: String, Equatable, Sendable {
             return "STOPPED"
         case .active:
             return "AUTO ACTIVE"
+        case .paused, .pausedDueToTextChange:
+            return "PAUSED"
         case .completed:
             return "COMPLETED"
-        case .pausedDueToTextChange:
-            return "PAUSED"
+        case .cancelled:
+            return "CANCELLED"
         }
     }
 
     public var isRunning: Bool {
         self == .active
+    }
+}
+
+/// Explicit high-level AUTO execution state for shortcut toggle transitions and UI status display.
+public enum AutoExecutionState: String, Equatable, Sendable {
+    case ready
+    case running
+    case paused
+    case completed
+    case cancelled
+    case error
+
+    public var displayTitle: String {
+        switch self {
+        case .ready:
+            return "READY"
+        case .running:
+            return "RUNNING"
+        case .paused:
+            return "PAUSED"
+        case .completed:
+            return "COMPLETED"
+        case .cancelled:
+            return "CANCELLED"
+        case .error:
+            return "ERROR"
+        }
     }
 }
 
@@ -131,6 +162,8 @@ public struct AutoProgressSnapshot: Equatable, Sendable {
 /// Non-sensitive reason explaining why an AUTO session terminated or paused.
 public enum AutoSessionTerminationReason: String, Equatable, Sendable {
     case explicitStop
+    case shortcutPaused
+    case cancelled
     case sequenceCompleted
     case preparedTextEdited
     case permissionRevoked
@@ -183,6 +216,7 @@ public struct AutoSessionState: Equatable, Sendable {
     public var preparedText: String
     public var isPanelVisible: Bool
     public var status: AutoTypingStatus
+    public var executionState: AutoExecutionState
     public var validationIssue: AutoValidationIssue?
     public var safetyPauseReason: AutoSafetyPauseReason?
     public var lastTerminationReason: AutoSessionTerminationReason?
@@ -207,6 +241,7 @@ public struct AutoSessionState: Equatable, Sendable {
         preparedText: String = "",
         isPanelVisible: Bool = false,
         status: AutoTypingStatus = .stopped,
+        executionState: AutoExecutionState = .ready,
         validationIssue: AutoValidationIssue? = .emptyText,
         safetyPauseReason: AutoSafetyPauseReason? = nil,
         lastTerminationReason: AutoSessionTerminationReason? = nil,
@@ -230,6 +265,7 @@ public struct AutoSessionState: Equatable, Sendable {
         self.preparedText = preparedText
         self.isPanelVisible = isPanelVisible
         self.status = status
+        self.executionState = executionState
         self.validationIssue = validationIssue
         self.safetyPauseReason = safetyPauseReason
         self.lastTerminationReason = lastTerminationReason

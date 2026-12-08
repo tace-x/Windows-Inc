@@ -95,6 +95,7 @@ public final class MainWindowModel {
         public let showFloatingPanelAction: (@MainActor () -> Void)?
         public let hideFloatingPanelAction: (@MainActor () -> Void)?
         public let isPanelVisibleProvider: (@MainActor () -> Bool)?
+        public let ocrDisplaysProvider: (@MainActor () -> [OCRDisplayDescriptor])?
 
         public init(
             permissions: any PermissionChecking,
@@ -138,7 +139,8 @@ public final class MainWindowModel {
             permissionResetManager: (any PermissionResetting)? = nil,
             showFloatingPanelAction: (@MainActor () -> Void)? = nil,
             hideFloatingPanelAction: (@MainActor () -> Void)? = nil,
-            isPanelVisibleProvider: (@MainActor () -> Bool)? = nil
+            isPanelVisibleProvider: (@MainActor () -> Bool)? = nil,
+            ocrDisplaysProvider: (@MainActor () -> [OCRDisplayDescriptor])? = nil
         ) {
             self.permissions = permissions
             self.preferences = preferences
@@ -158,6 +160,7 @@ public final class MainWindowModel {
             self.showFloatingPanelAction = showFloatingPanelAction
             self.hideFloatingPanelAction = hideFloatingPanelAction
             self.isPanelVisibleProvider = isPanelVisibleProvider
+            self.ocrDisplaysProvider = ocrDisplaysProvider
 
             self.providerKeyStatusProvider = providerKeyStatusProvider ?? { provider in
                 if provider == .gemini {
@@ -270,6 +273,8 @@ public final class MainWindowModel {
     public var restorePanelLayout: Bool = true
     public var smartPasteMode: SmartPasteMode = .automatic
     public var isPanelVisible: Bool = false
+    public var availableOCRDisplays: [OCRDisplayDescriptor] = []
+    public var preferredOCRDisplayID: UInt32? = nil
 
     // AI Control Center Section
     public enum ControlCenterSection: String, CaseIterable, Identifiable, Sendable {
@@ -397,6 +402,8 @@ public final class MainWindowModel {
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
         self.smartPasteMode = dependencies.preferences.smartPasteMode
         self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
+        self.preferredOCRDisplayID = dependencies.preferences.preferredOCRDisplayID
+        self.refreshOCRDisplays()
 
         let perm = dependencies.permissions.accessibilityState()
         self.isAccessibilityGranted = (perm == .granted)
@@ -451,6 +458,8 @@ public final class MainWindowModel {
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
         self.smartPasteMode = dependencies.preferences.smartPasteMode
         self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
+        self.preferredOCRDisplayID = dependencies.preferences.preferredOCRDisplayID
+        self.refreshOCRDisplays()
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
         self.privacyState.windowExclusionApplied = currentPrivacy
@@ -853,7 +862,7 @@ public final class MainWindowModel {
                     id: "screenCapture",
                     service: "ScreenCapture",
                     displayName: "Screen Recording",
-                    whyNeeded: "Detects active screen sharing and window visibility for strict display privacy and floating panel exclusion.",
+                    whyNeeded: "Captures selected screen regions for OCR to clipboard (Control+M) and detects active screen sharing for display privacy.",
                     status: .statusUnavailable,
                     canReset: true,
                     reauthorizationGuide: "Toggle \(BrandIdentity.appName) ON in System Settings > Privacy & Security > Screen & System Audio Recording.",
@@ -863,7 +872,7 @@ public final class MainWindowModel {
                     id: "inputMonitoring",
                     service: "ListenEvent",
                     displayName: "Input Monitoring",
-                    whyNeeded: "Permits global keyboard chord and shortcut observation (fn + Control + Option, Control+Shift+H, Command+C/V) when running in background.",
+                    whyNeeded: "Permits global keyboard chord and shortcut observation (fn + Control + Option, Control+Shift+B, Control+M, Command+C/V) when running in background.",
                     status: .requiresUserAction,
                     canReset: true,
                     reauthorizationGuide: "If global shortcuts are unresponsive, verify \(BrandIdentity.appName) is listed in System Settings > Privacy & Security > Input Monitoring.",
@@ -1044,6 +1053,25 @@ public final class MainWindowModel {
     public func setSmartPasteMode(_ mode: SmartPasteMode) {
         self.smartPasteMode = mode
         dependencies.preferences.smartPasteMode = mode
+    }
+
+    public func refreshOCRDisplays() {
+        guard let provider = dependencies.ocrDisplaysProvider else {
+            self.availableOCRDisplays = []
+            return
+        }
+        let displays = provider()
+        self.availableOCRDisplays = displays
+        if let preferredID = self.preferredOCRDisplayID,
+           !displays.contains(where: { $0.displayID == preferredID }) {
+            self.preferredOCRDisplayID = nil
+            dependencies.preferences.preferredOCRDisplayID = nil
+        }
+    }
+
+    public func setPreferredOCRDisplay(_ displayID: UInt32?) {
+        self.preferredOCRDisplayID = displayID
+        dependencies.preferences.preferredOCRDisplayID = displayID
     }
 
     public func resetPanelLayout() {

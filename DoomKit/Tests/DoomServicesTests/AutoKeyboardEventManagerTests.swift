@@ -192,6 +192,14 @@ struct AutoKeyboardEventManagerTests {
                     #expect(triggerCount == 0)
                 }
 
+                // Control+X hotkey is never intercepted by AUTO event tap
+                if let ctrlXShortcut = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(KeyCodeResolver.fallbackKeyCodeX), keyDown: true) {
+                    ctrlXShortcut.flags = .maskControl
+                    let returned = manager.handleTapEvent(type: .keyDown, event: ctrlXShortcut)
+                    #expect(returned != nil)
+                    #expect(triggerCount == 0)
+                }
+
                 manager.stopIntercepting()
                 #expect(manager.isIntercepting == false)
             } else {

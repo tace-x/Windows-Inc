@@ -1,5 +1,8 @@
 import Testing
 import Foundation
+#if canImport(AppKit)
+import AppKit
+#endif
 import DoomCore
 @testable import DoomServices
 
@@ -241,6 +244,128 @@ struct SystemShortcutMonitorTests {
             .copyShortcut(initialChangeCount: 42, isOwnApplication: false),
             .pasteShortcut(isOwnApplication: true)
         ])
+
+        monitor.stop()
+    }
+
+    @Test("Panel toggle (ID 1) and OCR capture (ID 2) hotkeys operate independently without conflict")
+    @MainActor
+    func testPanelAndOCRHotKeysAreIndependent() async {
+        let checker = MutableFakePermissionChecker(trusted: true)
+        let monitor = SystemShortcutMonitor(permissions: checker)
+        monitor.start()
+
+        let task = Task { @MainActor () -> [ShortcutEvent] in
+            var received: [ShortcutEvent] = []
+            for await event in monitor.events {
+                received.append(event)
+                if received.count >= 3 {
+                    break
+                }
+            }
+            return received
+        }
+
+        // Hold Control+Shift+B (id 1): triggers .togglePanel once and ignores repeat
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 1)
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 1)
+
+        // Pressing Control+M (id 2) while B is held triggers .ocrCapture immediately without interference
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 2)
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 2) // repeat ignored
+
+        // Release id 2 does not clear id 1 held state; release id 1 allows re-trigger
+        monitor.handleCarbonHotKeyEvent(kind: 6, hotKeyID: 2)
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 1) // still held, ignored
+        monitor.handleCarbonHotKeyEvent(kind: 6, hotKeyID: 1)
+        // Wait for debounce window to pass for id 1
+        try? await Task.sleep(for: .milliseconds(350))
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 1)
+
+        let events = await task.value
+        #expect(events == [.togglePanel, .ocrCapture, .togglePanel])
+
+        monitor.stop()
+    }
+
+    @Test("Real Carbon hotkey registration succeeds for Control+Shift+B and Control+M without conflict")
+    @MainActor
+    func testRealCarbonRegistrationSucceeds() {
+        let checker = MutableFakePermissionChecker(trusted: true)
+        let monitor = SystemShortcutMonitor(permissions: checker)
+        monitor.start()
+        let externalAppRunning = NSRunningApplication.runningApplications(
+            withBundleIdentifier: BrandIdentity.bundleIdentifier
+        ).contains { $0.processIdentifier != NSRunningApplication.current.processIdentifier }
+
+        let initialPanel = monitor.status.panelToggle
+        let initialOCR = monitor.status.ocrCapture
+        let initialAuto = monitor.status.autoToggle
+        if !externalAppRunning {
+            #expect(initialPanel == .available)
+            #expect(initialOCR == .available)
+            #expect(initialAuto == .available)
+        } else {
+            // If an installed Windows Inc.app instance already holds the Carbon hotkeys,
+            // registration must report conflict cleanly rather than crashing.
+            let panelDesc = String(describing: initialPanel)
+            let ocrDesc = String(describing: initialOCR)
+            let autoDesc = String(describing: initialAuto)
+            #expect(initialPanel == .available || panelDesc.contains("unavailable"))
+            #expect(initialOCR == .available || ocrDesc.contains("unavailable"))
+            #expect(initialAuto == .available || autoDesc.contains("unavailable"))
+        }
+
+        // Calling start again or refreshAfterPermissionChange must not fail or duplicate registrations
+        monitor.start()
+        monitor.refreshAfterPermissionChange()
+        #expect(monitor.status.panelToggle == initialPanel)
+        #expect(monitor.status.ocrCapture == initialOCR)
+        #expect(monitor.status.autoToggle == initialAuto)
+
+        monitor.stop()
+    }
+
+    @Test("Control+X (ID 3) operates independently from panel/OCR hotkeys, ignores repeats/debounce, and invokes immediate synchronous callback once")
+    @MainActor
+    func testAutoToggleHotKeySafetyAndImmediateFastPath() async throws {
+        let checker = MutableFakePermissionChecker(trusted: true)
+        let monitor = SystemShortcutMonitor(permissions: checker)
+        monitor.start()
+
+        // 1. Stream mode (no immediate handler installed): yields .toggleAuto without interfering with panel toggle
+        let streamTask = Task { @MainActor () -> [ShortcutEvent] in
+            var received: [ShortcutEvent] = []
+            for await event in monitor.events {
+                received.append(event)
+                if received.count >= 3 {
+                    break
+                }
+            }
+            return received
+        }
+
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 3) // Control+X press -> .toggleAuto
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 3) // held repeat ignored
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 1) // Control+Shift+B while X held -> .togglePanel
+        monitor.handleCarbonHotKeyEvent(kind: 6, hotKeyID: 3) // release X
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 3) // rapid re-press inside 300ms debounce ignored
+        monitor.handleCarbonHotKeyEvent(kind: 6, hotKeyID: 3) // release rejected rapid press
+        try await Task.sleep(for: .milliseconds(350))
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 3) // valid second press -> .toggleAuto
+
+        let streamEvents = await streamTask.value
+        #expect(streamEvents == [.toggleAuto, .togglePanel, .toggleAuto])
+
+        // 2. Immediate synchronous fast-path callback: runs synchronously on MainActor and skips duplicate stream yield
+        var immediateCount = 0
+        monitor.onAutoToggleImmediate = {
+            immediateCount += 1
+        }
+        monitor.handleCarbonHotKeyEvent(kind: 6, hotKeyID: 3)
+        try await Task.sleep(for: .milliseconds(350))
+        monitor.handleCarbonHotKeyEvent(kind: 5, hotKeyID: 3)
+        #expect(immediateCount == 1)
 
         monitor.stop()
     }

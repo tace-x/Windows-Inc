@@ -374,14 +374,17 @@ public final class SystemAutoKeyboardEventManager: AutoKeyboardEventManaging {
     }
 
     private func tearDownEventTapOnly() {
-        if let source = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-            runLoopSource = nil
-        }
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
+            if let source = runLoopSource {
+                CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+                runLoopSource = nil
+            }
             CFMachPortInvalidate(tap)
             eventTap = nil
+        } else if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            runLoopSource = nil
         }
     }
     #else

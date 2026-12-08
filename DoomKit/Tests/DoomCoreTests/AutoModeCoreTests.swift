@@ -229,4 +229,46 @@ struct AutoModeCoreTests {
         let expectedCS = "/*\n* comment line\n*/\nlet s = \"   leading spaces inside string\""
         #expect(IndentationCleaner.clean(commentsAndStrings) == expectedCS)
     }
+
+    @Test("AutoTypingEngine supports immediate pause, index/marker preservation on resume, and terminal cancel")
+    func testEnginePauseAndCancelSemantics() {
+        let engine = AutoTypingEngine(rawText: "Hdr|ABCD")
+        if case .success = engine.start() {} else { Issue.record("Expected start success") }
+        #expect(engine.consumeNextCharacter()?.character == "A")
+        #expect(engine.consumeNextCharacter()?.character == "B")
+        #expect(engine.progress.currentOutputIndex == 2)
+
+        // Immediate pause preserves exact index, marker, and text and blocks further output
+        engine.pause()
+        #expect(engine.status == .paused)
+        #expect(engine.progress.currentOutputIndex == 2)
+        #expect(engine.rawText == "Hdr|ABCD")
+        #expect(engine.parsedResult.hasMarker == true)
+        #expect(engine.consumeNextCharacter() == nil)
+        #expect(engine.canStart == true)
+
+        // Resuming continues at "C" (never restarts or skips)
+        if case .success = engine.start() {} else { Issue.record("Expected resume success") }
+        #expect(engine.consumeNextCharacter()?.character == "C")
+        #expect(engine.progress.currentOutputIndex == 3)
+
+        // Cancel locks execution until explicit restart or text edit
+        engine.cancel()
+        #expect(engine.status == .cancelled)
+        #expect(engine.canStart == false)
+        #expect(engine.consumeNextCharacter() == nil)
+        #expect(engine.rawText == "Hdr|ABCD")
+
+        engine.restart()
+        #expect(engine.status == .stopped)
+        #expect(engine.progress.currentOutputIndex == 0)
+        #expect(engine.canStart == true)
+
+        #expect(AutoExecutionState.ready.displayTitle == "READY")
+        #expect(AutoExecutionState.running.displayTitle == "RUNNING")
+        #expect(AutoExecutionState.paused.displayTitle == "PAUSED")
+        #expect(AutoExecutionState.completed.displayTitle == "COMPLETED")
+        #expect(AutoExecutionState.cancelled.displayTitle == "CANCELLED")
+        #expect(AutoExecutionState.error.displayTitle == "ERROR")
+    }
 }

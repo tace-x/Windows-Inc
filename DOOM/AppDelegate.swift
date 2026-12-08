@@ -25,6 +25,7 @@ private struct AppPreferences: PreferencesStoring {
     private let lastGeminiPanelSizeKey = "lastGeminiPanelSize"
     private let panelOpacityKey = "panelOpacity"
     private let smartPasteModeKey = "smartPasteMode"
+    private let preferredOCRDisplayIDKey = "preferredOCRDisplayID"
     private let providerConfigPrefix = "providerConfig_"
 
     var privacyNoticeAcknowledgedVersion: Int {
@@ -258,6 +259,22 @@ private struct AppPreferences: PreferencesStoring {
         }
     }
 
+    var preferredOCRDisplayID: UInt32? {
+        get {
+            guard let num = UserDefaults.standard.object(forKey: preferredOCRDisplayIDKey) as? NSNumber else {
+                return nil
+            }
+            return num.uint32Value
+        }
+        nonmutating set {
+            if let value = newValue {
+                UserDefaults.standard.set(NSNumber(value: value), forKey: preferredOCRDisplayIDKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: preferredOCRDisplayIDKey)
+            }
+        }
+    }
+
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration {
         let key = providerConfigPrefix + providerID.rawValue
         guard let data = UserDefaults.standard.data(forKey: key),
@@ -292,12 +309,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let clipboardOperationsCoordinator: ClipboardOperationsCoordinator
     let autoKeyboardService: GlobalKeyboardEventService
     let autoTypingCoordinator: AutoTypingCoordinator
+    let ocrManager: OCRManager
 
     @ObservationIgnored var openWindowAction: (() -> Void)?
     @ObservationIgnored private var lastPanelToggleInstant: ContinuousClock.Instant = .now - .seconds(10)
     private let panelToggleDebounceDuration: Duration = .milliseconds(250)
     @ObservationIgnored private var lastActivationInstant: ContinuousClock.Instant = .now - .seconds(10)
     private let activationDebounceDuration: Duration = .milliseconds(250)
+    @ObservationIgnored private var lastOCRInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private let ocrDebounceDuration: Duration = .milliseconds(300)
+    @ObservationIgnored private var lastAutoToggleInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private let autoToggleDebounceDuration: Duration = .milliseconds(250)
 
     @ObservationIgnored private let lifecycleLogger: Logger
     @ObservationIgnored private let configLogger: Logger
@@ -426,6 +448,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.autoKeyboardService = keyboardService
         let coordinator = AutoTypingCoordinator(keyboardService: keyboardService)
         self.autoTypingCoordinator = coordinator
+
+        let ocrPermManager = OCRPermissionManager()
+        let ocrCapture = ScreenDisplayCapture()
+        let ocrProcessor = VisionOCRProcessor()
+        let ocrClipboard = OCRClipboardService(pasteboard: SystemPasteboardProvider())
+        let ocrMgr = OCRManager(
+            permissionManager: ocrPermManager,
+            displayCapture: ocrCapture,
+            ocrProcessor: ocrProcessor,
+            clipboardService: ocrClipboard,
+            preferredDisplayIDProvider: { [prefs] in
+                prefs.preferredOCRDisplayID
+            }
+        )
+        self.ocrManager = ocrMgr
         let controller = PanelController(assistant: assistant, autoTypingCoordinator: coordinator)
         monitor.isFloatingPanelKeyProvider = { [weak controller] in
             controller?.isFloatingPanelKey ?? false
@@ -635,12 +672,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             isPanelVisibleProvider: { [weak controller] in
                 controller?.isVisible ?? false
+            },
+            ocrDisplaysProvider: { [weak ocrMgr] in
+                ocrMgr?.availableDisplays() ?? []
             }
         )
 
         self.mainWindowModel = MainWindowModel(context: loadedContext, dependencies: dependencies)
 
         super.init()
+
+        shortcutManager.onAutoToggleImmediate = { [weak self] in
+            self?.handleAutoToggle()
+        }
 
         coordinator.onActiveExecutionChanged = { [weak self] isActive in
             MainActor.assumeIsolated {
@@ -697,6 +741,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lifecycleLogger.info("Application did finish launching")
 
         shortcutMonitor.start()
+        mainWindowModel.refreshOCRDisplays()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.mainWindowModel.refreshOCRDisplays()
+            }
+        }
         Task { @MainActor [weak self] in
             guard let self = self else { return }
             for await event in self.shortcutMonitor.events {
@@ -808,6 +862,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .togglePanel:
             lifecycleLogger.notice("Shortcut event received: togglePanel")
             togglePanel()
+        case .ocrCapture:
+            lifecycleLogger.notice("Shortcut event received: ocrCapture")
+            handleOCRCapture()
+        case .toggleAuto:
+            lifecycleLogger.notice("Shortcut event received: toggleAuto")
+            handleAutoToggle()
         case .masterCopy, .geminiHandoff:
             lifecycleLogger.notice("Shortcut event received: masterCopy")
             handleMasterCopy()
@@ -1113,6 +1173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         shortcutMonitor.refreshAfterPermissionChange()
         autoTypingCoordinator.refreshPermissions()
+        mainWindowModel.refreshOCRDisplays()
         Task { @MainActor [weak self] in
             guard let self = self else { return }
             await self.mainWindowModel.refresh()
@@ -1209,6 +1270,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         lastPanelToggleInstant = now
         panelController.toggle()
+    }
+
+    func handleOCRCapture() {
+        let now = ContinuousClock.now
+        guard now - lastOCRInstant >= ocrDebounceDuration else {
+            lifecycleLogger.notice("Ignoring duplicate OCR capture trigger within debounce window")
+            return
+        }
+        guard !ocrManager.isExecuting else {
+            lifecycleLogger.notice("Ignoring OCR capture trigger while OCR is already executing")
+            return
+        }
+        lastOCRInstant = now
+
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            _ = await self.ocrManager.execute()
+            await self.mainWindowModel.loadPermissions()
+        }
+    }
+
+    func handleAutoToggle() {
+        let now = ContinuousClock.now
+        guard now - lastAutoToggleInstant >= autoToggleDebounceDuration else {
+            lifecycleLogger.notice("Ignoring duplicate AUTO toggle trigger within debounce window")
+            return
+        }
+        lastAutoToggleInstant = now
+        autoTypingCoordinator.toggleViaShortcut()
     }
 
     func resetPanelOpacity() {

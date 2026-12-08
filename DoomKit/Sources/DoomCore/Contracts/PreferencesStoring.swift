@@ -20,6 +20,7 @@ public protocol PreferencesStoring: Sendable {
     var lastGeminiPanelSize: PanelSize? { get nonmutating set }
     var panelOpacity: Double { get nonmutating set }
     var smartPasteMode: SmartPasteMode { get nonmutating set }
+    var preferredOCRDisplayID: UInt32? { get nonmutating set }
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration
     func saveProviderConfiguration(_ configuration: ProviderConfiguration)
 }
@@ -102,6 +103,11 @@ extension PreferencesStoring {
 
     public var smartPasteMode: SmartPasteMode {
         get { .automatic }
+        nonmutating set {}
+    }
+
+    public var preferredOCRDisplayID: UInt32? {
+        get { nil }
         nonmutating set {}
     }
 

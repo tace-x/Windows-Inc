@@ -8,6 +8,8 @@ public enum ActivationOrigin: Equatable, Sendable {
 public enum ShortcutEvent: Equatable, Sendable {
     case activate(origin: ActivationOrigin)
     case togglePanel
+    case ocrCapture
+    case toggleAuto
     case geminiHandoff
     case masterCopy
     case copyShortcut(initialChangeCount: Int?, isOwnApplication: Bool)
@@ -34,10 +36,19 @@ public typealias PanelToggleStatus = PanelShortcutState
 public struct ShortcutStatus: Equatable, Sendable {
     public let activation: ActivationShortcutState
     public let panelToggle: PanelShortcutState
+    public let ocrCapture: PanelShortcutState
+    public let autoToggle: PanelShortcutState
 
-    public init(activation: ActivationShortcutState, panelToggle: PanelShortcutState) {
+    public init(
+        activation: ActivationShortcutState,
+        panelToggle: PanelShortcutState,
+        ocrCapture: PanelShortcutState = .available,
+        autoToggle: PanelShortcutState = .available
+    ) {
         self.activation = activation
         self.panelToggle = panelToggle
+        self.ocrCapture = ocrCapture
+        self.autoToggle = autoToggle
     }
 }
 
@@ -46,6 +57,8 @@ public enum ManagedShortcutID: String, CaseIterable, Sendable {
     case smartCopy
     case smartPaste
     case togglePanel
+    case ocrCapture
+    case autoToggle
     case aiActivationChord
 }
 

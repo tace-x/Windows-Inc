@@ -21,7 +21,9 @@ All features below are verified by automated tests and physical device evaluatio
 - **Rich Markdown Formatting**: Native SwiftUI rendering for bold, italic, inline code blocks, lists, and headings, with clickable external links stripped and underlined for safety.
 - **Full Keyboard Control**:
   - Double-tap `fn` (Fn chord) to ask about the current selection.
-  - `Control+Shift+H` global hotkey to toggle panel visibility at any time without cancelling active requests.
+  - `Control+Shift+B` global hotkey to toggle panel visibility at any time without cancelling active requests or AUTO execution.
+  - `Control+M` global hotkey to capture the entire selected display via ScreenCaptureKit + Vision OCR (with multi-display selection in Settings) and copy extracted plain text directly to the clipboard.
+  - `Control+X` global hotkey to toggle AUTO typing (start from Ready, immediately pause while preserving position, resume from exact paused character, or restart from beginning when Completed).
   - `Escape` to cancel in-flight requests or dismiss the panel.
   - `⌘W` to close the panel.
   - `⌘C` to copy the response to the clipboard.
@@ -147,8 +149,8 @@ Windows Inc requires one macOS permission:
   ```
 
 ### Screen Recording
-- **Status: NOT REQUIRED AND NOT USED.**
-- Screen capture APIs (`ScreenCaptureKit`, `CGWindowListCreateImage`, `AVFoundation`) are strictly forbidden by architectural rules (`R-NO-SCREENCAPTUREKIT`) and verified in automated reviews.
+- **Status: OPTIONAL (Required only for `Control+M` full-screen OCR capture and display privacy self-test).**
+- In-memory full-display capture uses `ScreenCaptureKit` strictly inside `ScreenDisplayCapture.swift` (`R-OWN-SCREENCAPTUREKIT`) only when triggered by `Control+M`. No background recording, interactive selection UI, or disk writes (`R-NO-FILE-WRITING`) occur.
 
 ---
 
@@ -157,7 +159,9 @@ Windows Inc requires one macOS permission:
 | Shortcut | Scope | Function |
 |---|---|---|
 | **Double-tap `fn`** (Fn chord) | Global | Asks Windows Inc about currently highlighted text. |
-| **`Control+Shift+H`** | Global (Carbon) | Toggles the assistant panel visibility without cancelling active queries. |
+| **`Control+Shift+B`** | Global (Carbon) | Toggles the assistant panel visibility without cancelling active queries or AUTO. |
+| **`Control+M`** | Global (Carbon) | Captures the selected display via ScreenCaptureKit + Vision OCR and copies extracted text to the clipboard. |
+| **`Control+X`** | Global (Carbon) | Toggles AUTO typing: Ready -> Running, Running -> Paused, Paused -> Running, Completed -> Start from beginning. |
 | **`Escape`** | Panel Key | Cancels active in-flight request, or closes/hides the panel if idle/finished. |
 | **`⌘W`** | Panel Key | Closes/hides the assistant panel. |
 | **`⌘C`** | Panel Key | Copies the displayed AI response to the clipboard. |
@@ -217,7 +221,7 @@ Windows Inc includes an extensive automated verification pipeline.
 | **"Connection test failed (401 / 400)"** | Invalid API key or malformed key string. | Verify your key in Google AI Studio, re-enter it, and test again. |
 | **"Rate limited / Quota exhausted"** (`E-API-03` / `E-API-04`) | Exceeded Gemini free-tier rate limits. | Wait for the quota cooldown window to reset, or check usage in Google Cloud console. |
 | **"No text selected"** (`E-SEL-01`) | Focus element has no highlighted text. | Highlight text in the target application before activating Windows Inc. |
-| **"Panel won't open"** | Carbon hotkey conflict. | Press `Control+Shift+H` or use the menu bar status item > **Open Windows Inc…**. |
+| **"Panel won't open"** | Carbon hotkey conflict. | Press `Control+Shift+B` or use the menu bar status item > **Open Windows Inc…**. |
 
 ---
 

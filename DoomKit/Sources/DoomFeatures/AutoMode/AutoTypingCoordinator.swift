@@ -24,6 +24,7 @@ public final class AutoTypingCoordinator {
     public private(set) var sessionState: AutoSessionState
 
     public private(set) var status: AutoTypingStatus = .stopped
+    public private(set) var executionState: AutoExecutionState = .ready
     public private(set) var validationIssue: AutoValidationIssue? = .emptyText
     public private(set) var safetyPauseReason: AutoSafetyPauseReason? = nil
     public private(set) var compatibilityAppName: String? = nil
@@ -240,6 +241,15 @@ public final class AutoTypingCoordinator {
         self.isKeyboardEventMonitorRunning = keyboardService.isIntercepting
 
         let active = (engine.status == .active && keyboardService.isIntercepting && diagnostics.isEventTapEnabled)
+        let resolvedExecutionState = Self.resolveExecutionState(
+            status: engine.status,
+            isAutoActive: active,
+            progress: currentProgress,
+            validationIssue: engine.validationIssue,
+            safetyPauseReason: safetyPauseReason,
+            permissionStatus: livePerm
+        )
+        self.executionState = resolvedExecutionState
 
         self.sessionState = AutoSessionState(
             isAutoActive: active,
@@ -252,6 +262,7 @@ public final class AutoTypingCoordinator {
             preparedText: engine.rawText,
             isPanelVisible: sessionState.isPanelVisible,
             status: engine.status,
+            executionState: resolvedExecutionState,
             validationIssue: engine.validationIssue,
             safetyPauseReason: safetyPauseReason,
             lastTerminationReason: lastTerminationReason,
@@ -272,9 +283,55 @@ public final class AutoTypingCoordinator {
         }
     }
 
+    private static func resolveExecutionState(
+        status: AutoTypingStatus,
+        isAutoActive: Bool,
+        progress: AutoProgressSnapshot,
+        validationIssue: AutoValidationIssue?,
+        safetyPauseReason: AutoSafetyPauseReason?,
+        permissionStatus: AutoPermissionStatus
+    ) -> AutoExecutionState {
+        if isAutoActive {
+            return .running
+        }
+        if status == .cancelled {
+            return .cancelled
+        }
+        if let safety = safetyPauseReason, safety != .secureInputActive {
+            return .error
+        }
+        if let issue = validationIssue, issue != .emptyText {
+            return .error
+        }
+        if !permissionStatus.isAuthorizedForAuto && (safetyPauseReason == .permissionMissing || safetyPauseReason == .permissionRevoked) {
+            return .error
+        }
+        switch status {
+        case .active:
+            return .running
+        case .completed:
+            return .completed
+        case .cancelled:
+            return .cancelled
+        case .paused, .pausedDueToTextChange:
+            return .paused
+        case .stopped:
+            if !progress.isAtStart && progress.remainingCount > 0 {
+                return .paused
+            }
+            return .ready
+        }
+    }
+
     // MARK: - Explicit User Controls
 
     public func start() {
+        guard engine.status != .cancelled else {
+            logger.notice("AUTO start ignored while session is cancelled")
+            syncFromLiveServices()
+            return
+        }
+
         refreshPermissions()
         guard permissionStatus.isAuthorizedForAuto else {
             safetyPauseReason = .permissionMissing
@@ -319,11 +376,58 @@ public final class AutoTypingCoordinator {
         syncFromLiveServices()
     }
 
+    /// Immediately pauses active AUTO interception while preserving exact character index, marker, and prepared text.
+    public func pause() {
+        keyboardService.stopIntercepting()
+        engine.pause()
+        lastTerminationReason = .shortcutPaused
+        if safetyPauseReason == .secureInputActive {
+            safetyPauseReason = nil
+        }
+        logger.notice("AUTO paused immediately at index=\(self.engine.progress.currentOutputIndex)/\(self.engine.progress.totalOutputCount)")
+        syncFromLiveServices()
+    }
+
+    /// Cancels the AUTO session cleanly; cancelled state remains cancelled across shortcut toggles until restarted or text changes.
+    public func cancel() {
+        keyboardService.stopIntercepting()
+        engine.cancel()
+        safetyPauseReason = nil
+        wasPausedByTextEdit = false
+        lastTerminationReason = .cancelled
+        logger.notice("AUTO cancelled at index=\(self.engine.progress.currentOutputIndex)/\(self.engine.progress.totalOutputCount)")
+        syncFromLiveServices()
+    }
+
     public func toggleStartStop() {
         if isAutoActive {
             stop()
         } else {
             start()
+        }
+    }
+
+    /// Toggles AUTO typing via the global `Control + X` shortcut:
+    /// Ready -> Running, Running -> Paused, Paused -> Running, Completed -> Start from beginning, Cancelled -> Remain cancelled.
+    public func toggleViaShortcut() {
+        syncFromLiveServices()
+
+        if isAutoActive || engine.status == .active {
+            pause()
+            return
+        }
+
+        switch executionState {
+        case .cancelled:
+            logger.notice("Control+X ignored: AUTO remains cancelled")
+            return
+        case .completed:
+            restart()
+            start()
+        case .ready, .paused, .error:
+            start()
+        case .running:
+            pause()
         }
     }
 
