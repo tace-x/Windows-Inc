@@ -14,8 +14,6 @@ public enum BrandIdentity {
     public static let shortDescription = "Windows Inc is a native macOS assistant, web workspace, and clipboard companion."
     public static let copyright = "TACE · Windows Inc v1.0"
     public static let logSubsystem = "com.window.capture"
-    public static let logoImageName = "AppLogo"
-    public static let menuBarIconName = "MenuBarIcon"
     public static let unbundledFallbackBundleID = "local.window.capture.unbundled"
     public static let smokeTestMarker = "WINDOW_SMOKE_OK"
 }

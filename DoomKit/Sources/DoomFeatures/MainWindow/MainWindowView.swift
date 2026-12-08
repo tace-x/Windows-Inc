@@ -223,7 +223,7 @@ public struct MainWindowView: View {
 
     private var cyberSidebar: some View {
         VStack(spacing: 0) {
-            // Brand Header matching centralized Windows Inc logo + title
+            // Brand Header matching centralized Windows Inc title
             HStack(spacing: 12) {
                 DoomLogoView(size: 36, showGlow: false, cornerRadius: 8)
 

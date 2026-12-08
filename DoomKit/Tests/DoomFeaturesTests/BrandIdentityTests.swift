@@ -16,7 +16,6 @@ struct BrandIdentityTests {
         #expect(!DoomBrand.subheadline.isEmpty)
         #expect(!DoomBrand.shortDescription.isEmpty)
         #expect(DoomBrand.copyright.contains("TACE"))
-        #expect(DoomBrand.logoImageName == "AppLogo")
     }
 
     @Test("DoomLogoView initializes with expected dimensions")

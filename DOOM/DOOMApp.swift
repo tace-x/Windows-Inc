@@ -37,7 +37,7 @@ struct DOOMApp: App {
                 }
             }
         } label: {
-            Image(BrandIdentity.menuBarIconName)
+            Text(" ")
                 .accessibilityLabel(BrandIdentity.appName)
         }
     }

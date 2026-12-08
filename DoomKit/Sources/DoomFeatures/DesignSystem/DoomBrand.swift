@@ -9,7 +9,6 @@ public enum DoomBrand {
     public static let subheadline: String = BrandIdentity.subheadline
     public static let shortDescription: String = BrandIdentity.shortDescription
     public static let copyright: String = BrandIdentity.copyright
-    public static let logoImageName: String = BrandIdentity.logoImageName
 }
 
 public typealias BrandLogoView = DoomLogoView
@@ -19,8 +18,6 @@ public struct DoomLogoView: View {
     public let showGlow: Bool
     public let cornerRadius: CGFloat
     public let glowColor: Color
-
-    @Environment(\.colorScheme) private var colorScheme
 
     public init(
         size: CGFloat = 40,
@@ -35,27 +32,7 @@ public struct DoomLogoView: View {
     }
 
     public var body: some View {
-        ZStack {
-            #if canImport(AppKit)
-            if let nsImage = NSImage(named: DoomBrand.logoImageName) {
-                Image(nsImage: nsImage)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-            } else {
-                proceduralLogoFallback
-            }
-            #else
-            proceduralLogoFallback
-            #endif
-        }
-        .frame(width: size, height: size)
-    }
-
-    private var proceduralLogoFallback: some View {
-        Color.clear
-            .frame(width: size, height: size)
+        EmptyView()
     }
 }
 
