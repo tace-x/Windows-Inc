@@ -19,7 +19,7 @@ case "${CONFIG_RAW}" in
         ;;
 esac
 
-echo "Building Window Inc (${CONFIGURATION})..."
+echo "Building Windows Inc (${CONFIGURATION})..."
 
 mkdir -p build/DerivedData
 touch build/.metadata_never_index
@@ -45,7 +45,7 @@ xcodebuild \
     ${BUILD_VERSION_ARGS[@]+"${BUILD_VERSION_ARGS[@]}"} \
     "$@"
 
-APP_PATH="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
+APP_PATH="build/DerivedData/Build/Products/${CONFIGURATION}/Windows Inc.app"
 if [ ! -d "${APP_PATH}" ]; then
     echo "Build failed: ${APP_PATH} does not exist" >&2
     exit 1

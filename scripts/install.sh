@@ -2,10 +2,10 @@
 set -euo pipefail
 
 # scripts/install.sh
-# Production Release build and safe local installation to ~/Applications/Window Inc.app.
+# Production Release build and safe local installation to ~/Applications/Windows Inc.app.
 
 echo "=================================================="
-echo "Window Inc (TACE) — Release Build & Installation"
+echo "Windows Inc (TACE) — Release Build & Installation"
 echo "=================================================="
 
 # 1. Build Release configuration with warnings as errors
@@ -49,23 +49,23 @@ fi
 
 # 6. Destination setup in user home directory (preserves legacy ~/Applications/DOOM.app untouched)
 TARGET_DIR="${HOME}/Applications"
-TARGET_APP="${TARGET_DIR}/Window Inc.app"
+TARGET_APP="${TARGET_DIR}/Windows Inc.app"
 mkdir -p "${TARGET_DIR}"
 
-SOURCE_APP="build/DerivedData/Build/Products/Release/Window Inc.app"
+SOURCE_APP="build/DerivedData/Build/Products/Release/Windows Inc.app"
 
-# 7. Preserve previous Window Inc working copy during installation
+# 7. Preserve previous Windows Inc working copy during installation
 BACKUP_DIR=""
 if [ -d "${TARGET_APP}" ]; then
-    BACKUP_DIR=$(mktemp -d "${TARGET_DIR}/.windowinc-backup-XXXXXX")
-    ditto "${TARGET_APP}" "${BACKUP_DIR}/Window Inc.app"
+    BACKUP_DIR=$(mktemp -d "${TARGET_DIR}/.windowsinc-backup-XXXXXX")
+    ditto "${TARGET_APP}" "${BACKUP_DIR}/Windows Inc.app"
 fi
 
 rollback_on_failure() {
-    if [ -n "${BACKUP_DIR}" ] && [ -d "${BACKUP_DIR}/Window Inc.app" ]; then
-        echo "WARNING: Installation step failed. Rolling back previous Window Inc.app..." >&2
+    if [ -n "${BACKUP_DIR}" ] && [ -d "${BACKUP_DIR}/Windows Inc.app" ]; then
+        echo "WARNING: Installation step failed. Rolling back previous Windows Inc.app..." >&2
         rm -rf "${TARGET_APP}"
-        ditto "${BACKUP_DIR}/Window Inc.app" "${TARGET_APP}"
+        ditto "${BACKUP_DIR}/Windows Inc.app" "${TARGET_APP}"
         rm -rf "${BACKUP_DIR}"
     fi
 }
@@ -81,10 +81,12 @@ codesign --verify --deep --strict "${TARGET_APP}"
 ./scripts/verify-bundle.sh "${TARGET_APP}"
 ./scripts/smoke-test.sh "${TARGET_APP}"
 
-# 9. Keep LaunchServices pointing exclusively to canonical ~/Applications/Window Inc.app
+# 9. Keep LaunchServices pointing exclusively to canonical ~/Applications/Windows Inc.app
 LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 if [ -x "${LSREG}" ]; then
     REPO_ROOT=$(pwd)
+    "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Debug/Windows Inc.app" >/dev/null 2>&1 || true
+    "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Release/Windows Inc.app" >/dev/null 2>&1 || true
     "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Debug/Window Inc.app" >/dev/null 2>&1 || true
     "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Release/Window Inc.app" >/dev/null 2>&1 || true
     "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Debug/DOOM.app" >/dev/null 2>&1 || true
@@ -105,6 +107,6 @@ echo "Identifier: ${NEW_ID}"
 echo "Executable / Process: com.window.capture"
 echo "Architecture: arm64"
 echo ""
-echo "To launch Window Inc:"
+echo "To launch Windows Inc:"
 echo "  open \"${TARGET_APP}\""
 echo "=================================================="

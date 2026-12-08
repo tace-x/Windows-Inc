@@ -8,11 +8,11 @@ CONFIG_RAW="${1:-debug}"
 case "${CONFIG_RAW}" in
     [Dd][Ee][Bb][Uu][Gg])
         CONFIGURATION="Debug"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Windows Inc.app"
         ;;
     [Rr][Ee][Ll][Ee][Aa][Ss][Ee])
         CONFIGURATION="Release"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Windows Inc.app"
         ;;
     *)
         if [ -d "${CONFIG_RAW}" ]; then

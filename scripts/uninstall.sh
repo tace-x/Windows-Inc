@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # scripts/uninstall.sh
-# Uninstallation workflow for DOOM (acceptance criterion PKG-04).
+# Uninstallation workflow for Windows Inc (acceptance criterion PKG-04).
 # Supports --dry-run mode to inspect planned actions without making changes.
 
 DRY_RUN=false
@@ -12,16 +12,16 @@ for arg in "$@"; do
     fi
 done
 
-TARGET_APP="${HOME}/Applications/Window Inc.app"
+TARGET_APP="${HOME}/Applications/Windows Inc.app"
 BUNDLE_ID="com.window.capture"
 
 echo "=================================================="
-echo "Window Inc — Uninstaller"
+echo "Windows Inc — Uninstaller"
 echo "=================================================="
 
 echo "Planned uninstallation actions:"
-echo "1. Remind user to remove Keychain API key within Window Inc (Keychain item: ${BUNDLE_ID} / gemini-api-key)."
-echo "2. Terminate any running Window Inc process (com.window.capture)."
+echo "1. Remind user to remove Keychain API key within Windows Inc (Keychain item: ${BUNDLE_ID} / gemini-api-key)."
+echo "2. Terminate any running Windows Inc process (com.window.capture)."
 echo "3. Remove application bundle at ${TARGET_APP}."
 echo "4. Delete preferences domain: defaults delete ${BUNDLE_ID}."
 echo "5. Reset Accessibility permission: tccutil reset Accessibility ${BUNDLE_ID}."
@@ -37,7 +37,7 @@ fi
 
 echo "IMPORTANT: The Gemini API key is stored in the macOS Data Protection Keychain,"
 echo "which external scripts cannot delete without user interaction."
-echo "If you have not already done so, launch DOOM, open Settings, and click [Remove API Key]."
+echo "If you have not already done so, launch Windows Inc, open Settings, and click [Remove API Key]."
 echo ""
 read -r -p "Do you want to proceed with uninstallation? (y/N): " CONFIRMATION
 
@@ -51,14 +51,14 @@ case "${CONFIRMATION}" in
         ;;
 esac
 
-# 1. Quit running Window Inc
+# 1. Quit running Windows Inc
 if pgrep -x com.window.capture >/dev/null 2>&1; then
-    echo "Stopping running Window Inc instance..."
+    echo "Stopping running Windows Inc instance..."
     pkill -x com.window.capture || true
     sleep 0.5
 fi
 
-# 2. Remove ~/Applications/DOOM.app
+# 2. Remove ~/Applications/Windows Inc.app
 if [ -d "${TARGET_APP}" ]; then
     echo "Removing ${TARGET_APP}..."
     rm -rf "${TARGET_APP}"

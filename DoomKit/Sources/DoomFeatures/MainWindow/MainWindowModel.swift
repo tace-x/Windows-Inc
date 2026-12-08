@@ -207,7 +207,7 @@ public final class MainWindowModel {
                 DiagnosticsReport(
                     appVersion: "1.0.0",
                     appBuild: "1",
-                    bundleIdentifier: "local.doom.unbundled",
+                    bundleIdentifier: BrandIdentity.unbundledFallbackBundleID,
                     operatingSystemVersion: "macOS",
                     activeProvider: .gemini,
                     providerPriority: ProviderID.defaultPriority,

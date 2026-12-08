@@ -1,7 +1,7 @@
 // DOOM.xcconfig
 // Single source of truth for app target build settings.
 
-PRODUCT_NAME = Window Inc
+PRODUCT_NAME = Windows Inc
 EXECUTABLE_NAME = com.window.capture
 PRODUCT_BUNDLE_IDENTIFIER = com.window.capture
 MARKETING_VERSION = 0.1.0
@@ -14,8 +14,8 @@ SWIFT_VERSION = 6.0
 SWIFT_STRICT_CONCURRENCY = complete
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_FILE = Config/DOOM-Info.plist
-INFOPLIST_KEY_CFBundleDisplayName = Window Inc
-INFOPLIST_KEY_NSHumanReadableCopyright = TACE · Window Inc $(MARKETING_VERSION)
+INFOPLIST_KEY_CFBundleDisplayName = Windows Inc
+INFOPLIST_KEY_NSHumanReadableCopyright = TACE · Windows Inc $(MARKETING_VERSION)
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_LSUIElement = YES
 ENABLE_HARDENED_RUNTIME = YES

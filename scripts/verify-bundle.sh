@@ -8,11 +8,11 @@ CONFIG_RAW="${1:-debug}"
 case "${CONFIG_RAW}" in
     [Dd][Ee][Bb][Uu][Gg])
         CONFIGURATION="Debug"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Windows Inc.app"
         ;;
     [Rr][Ee][Ll][Ee][Aa][Ss][Ee])
         CONFIGURATION="Release"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Windows Inc.app"
         ;;
     *)
         if [ -d "${CONFIG_RAW}" ]; then
@@ -54,14 +54,14 @@ fi
 
 # 2. CFBundleDisplayName, CFBundleName & CFBundleExecutable
 DISPLAY_NAME=$(plutil -extract CFBundleDisplayName raw "${PLIST}" 2>/dev/null || true)
-if [ "${DISPLAY_NAME}" != "Window Inc" ]; then
-    echo "ERROR: Expected CFBundleDisplayName 'Window Inc', got '${DISPLAY_NAME}'" >&2
+if [ "${DISPLAY_NAME}" != "Windows Inc" ]; then
+    echo "ERROR: Expected CFBundleDisplayName 'Windows Inc', got '${DISPLAY_NAME}'" >&2
     exit 1
 fi
 
 BUNDLE_NAME=$(plutil -extract CFBundleName raw "${PLIST}" 2>/dev/null || true)
-if [ "${BUNDLE_NAME}" != "Window Inc" ]; then
-    echo "ERROR: Expected CFBundleName 'Window Inc', got '${BUNDLE_NAME}'" >&2
+if [ "${BUNDLE_NAME}" != "Windows Inc" ]; then
+    echo "ERROR: Expected CFBundleName 'Windows Inc', got '${BUNDLE_NAME}'" >&2
     exit 1
 fi
 
@@ -126,4 +126,4 @@ if echo "${ENTITLEMENTS}" | grep -q 'com.apple.security.app-sandbox'; then
     exit 1
 fi
 
-echo "Bundle verification passed for ${CONFIGURATION}: com.window.capture (Window Inc), arm64, hardened runtime, no sandbox."
+echo "Bundle verification passed for ${CONFIGURATION}: com.window.capture (Windows Inc), arm64, hardened runtime, no sandbox."

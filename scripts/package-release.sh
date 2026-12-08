@@ -2,14 +2,14 @@
 set -euo pipefail
 
 # scripts/package-release.sh
-# Builds, verifies, and packages the latest Release Window Inc.app into dist/Window-Inc-Latest.dmg.
+# Builds, verifies, and packages the latest Release Windows Inc.app into dist/Windows-Inc-Latest.dmg.
 
-SOURCE_APP="build/DerivedData/Build/Products/Release/Window Inc.app"
+SOURCE_APP="build/DerivedData/Build/Products/Release/Windows Inc.app"
 DIST_DIR="dist"
-DMG_FINAL="${DIST_DIR}/Window-Inc-Latest.dmg"
+DMG_FINAL="${DIST_DIR}/Windows-Inc-Latest.dmg"
 
 echo "=================================================="
-echo "Window Inc (TACE) — Distribution Packaging"
+echo "Windows Inc (TACE) — Distribution Packaging"
 echo "=================================================="
 
 echo "Step 1: Building Release configuration..."
@@ -26,7 +26,7 @@ BUNDLE_ID=$(plutil -extract CFBundleIdentifier raw "${SOURCE_APP}/Contents/Info.
 echo "Verified Release candidate: ${BUNDLE_ID} v${VERSION} (Build ${BUILD})"
 
 STAGING_DIR=$(mktemp -d)
-TEMP_DMG=$(mktemp -u "${TMPDIR:-/tmp}/Window-Inc-Latest-XXXXXX.dmg")
+TEMP_DMG=$(mktemp -u "${TMPDIR:-/tmp}/Windows-Inc-Latest-XXXXXX.dmg")
 cleanup() {
     rm -rf "${STAGING_DIR}"
     rm -f "${TEMP_DMG}"
@@ -37,15 +37,15 @@ mkdir -p "${DIST_DIR}"
 touch "${DIST_DIR}/.metadata_never_index"
 
 echo "Step 3: Preparing clean staging directory..."
-ditto "${SOURCE_APP}" "${STAGING_DIR}/Window Inc.app"
+ditto "${SOURCE_APP}" "${STAGING_DIR}/Windows Inc.app"
 ln -s /Applications "${STAGING_DIR}/Applications"
 
 # Double-check codesign of staged app before creating DMG
-codesign --verify --deep --strict "${STAGING_DIR}/Window Inc.app"
+codesign --verify --deep --strict "${STAGING_DIR}/Windows Inc.app"
 
 echo "Step 4: Creating compressed DMG (${DMG_FINAL})..."
 hdiutil create \
-    -volname "Window Inc" \
+    -volname "Windows Inc" \
     -srcfolder "${STAGING_DIR}" \
     -ov \
     -format UDZO \
@@ -54,7 +54,7 @@ hdiutil create \
 echo "Step 5: Verifying DMG integrity..."
 hdiutil verify "${TEMP_DMG}" >/dev/null
 
-# Verify staging contained only Window Inc.app and Applications symlink
+# Verify staging contained only Windows Inc.app and Applications symlink
 ENTRY_COUNT=$(ls -1A "${STAGING_DIR}" | wc -l | tr -d '[:space:]')
 if [ "${ENTRY_COUNT}" != "2" ]; then
     echo "ERROR: Unexpected files in DMG staging directory (count=${ENTRY_COUNT})" >&2
@@ -74,7 +74,7 @@ mv -f "${TEMP_DMG}" "${DMG_FINAL}"
 LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 if [ -x "${LSREG}" ]; then
     REPO_ROOT=$(pwd)
-    "${LSREG}" -u "${STAGING_DIR}/Window Inc.app" >/dev/null 2>&1 || true
+    "${LSREG}" -u "${STAGING_DIR}/Windows Inc.app" >/dev/null 2>&1 || true
     "${LSREG}" -u "${REPO_ROOT}/${SOURCE_APP}" >/dev/null 2>&1 || true
 fi
 

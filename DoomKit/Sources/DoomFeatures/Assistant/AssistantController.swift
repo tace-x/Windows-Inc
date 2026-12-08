@@ -461,7 +461,7 @@ public final class AssistantController {
             let pingText = SelectedText(
                 value: "ping",
                 characterCount: 4,
-                source: SourceApplication(localizedName: "DOOM", bundleIdentifier: nil),
+                source: SourceApplication(localizedName: BrandIdentity.appName, bundleIdentifier: nil),
                 method: .accessibility
             )
             let request = GenerationRequest(

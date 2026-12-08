@@ -66,8 +66,8 @@ struct DiagnosticsReportTests {
 
         let text = report.formattedPlainText()
 
-        #expect(text.contains("=== DOOM AI CONTROL CENTER DIAGNOSTICS REPORT ==="))
-        #expect(text.contains("DOOM Version: 1.0.0 (Build 42)"))
+        #expect(text.contains("=== WINDOWS INC AI CONTROL CENTER DIAGNOSTICS REPORT ==="))
+        #expect(text.contains("Windows Inc Version: 1.0.0 (Build 42)"))
         #expect(text.contains("macOS Version: macOS 14.5 (23F79)"))
         #expect(text.contains("Bundle ID: com.tace.doom"))
         #expect(text.contains("Active Primary Provider: GOOGLE GEMINI"))

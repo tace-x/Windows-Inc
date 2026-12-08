@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # scripts/verify.sh
-# Complete build and verification sequence for DOOM.
+# Complete build and verification sequence for Windows Inc.
 # Outputs to stdout and logs to build/verification.log.
 
 mkdir -p build/logs
@@ -16,7 +16,7 @@ run_verified() {
 }
 
 {
-    echo "Starting DOOM verification run at $(date)"
+    echo "Starting Windows Inc verification run at $(date)"
 
     # 1. Environment check
     run_verified "Environment Developer Directory" bash -c '

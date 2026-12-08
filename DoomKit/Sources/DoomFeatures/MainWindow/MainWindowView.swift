@@ -223,7 +223,7 @@ public struct MainWindowView: View {
 
     private var cyberSidebar: some View {
         VStack(spacing: 0) {
-            // Brand Header matching centralized red Window Inc logo + title
+            // Brand Header matching centralized Windows Inc logo + title
             HStack(spacing: 12) {
                 DoomLogoView(size: 36, showGlow: false, cornerRadius: 8)
 
@@ -1934,7 +1934,7 @@ public struct MainWindowView: View {
             CyberSectionHeader(
                 tag: "// SYS.GEMINI",
                 title: "GEMINI WEB EMBEDDED ENGINE",
-                subtitle: "Genuine Google Gemini Web Application embedded directly inside DOOM's floating response panel using isolated Apple WebKit."
+                subtitle: "Genuine Google Gemini Web Application embedded directly inside \(BrandIdentity.appName)'s floating response panel using isolated Apple WebKit."
             )
 
             // Header card

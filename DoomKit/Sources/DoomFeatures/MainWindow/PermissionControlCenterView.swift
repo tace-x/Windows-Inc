@@ -110,7 +110,7 @@ public struct PermissionControlCenterView: View {
 
             // Master Reset Button
             CyberButton(
-                title: "RESET DOOM PERMISSIONS",
+                title: "RESET \(BrandIdentity.appName.uppercased()) PERMISSIONS",
                 icon: "arrow.counterclockwise.circle.fill",
                 style: .destructive,
                 action: onResetAll
@@ -160,7 +160,7 @@ public struct PermissionControlCenterView: View {
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                    Text("1. Restart DOOM if currently acquiring text or monitoring global shortcuts.")
+                    Text("1. Restart \(BrandIdentity.appName) if currently acquiring text or monitoring global shortcuts.")
                         .font(.system(size: 11))
                         .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     Text("2. Trigger the desired feature (e.g. select text or press shortcut).")
@@ -193,7 +193,7 @@ public struct PermissionControlCenterView: View {
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Text("macOS permissions are guarded by Transparency, Consent, and Control (TCC). DOOM cannot silently grant itself permissions. Resetting permissions invokes native macOS system utilities to clear stale states so you can re-authorize cleanly without Terminal commands.")
+                Text("macOS permissions are guarded by Transparency, Consent, and Control (TCC). \(BrandIdentity.appName) cannot silently grant itself permissions. Resetting permissions invokes native macOS system utilities to clear stale states so you can re-authorize cleanly without Terminal commands.")
                     .font(.system(size: 11))
                     .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
 

@@ -62,7 +62,7 @@ public final class GeminiProvider: AIProvider, Sendable {
         let pingText = SelectedText(
             value: "ping",
             characterCount: 4,
-            source: SourceApplication(localizedName: "DOOM", bundleIdentifier: nil),
+            source: SourceApplication(localizedName: BrandIdentity.appName, bundleIdentifier: nil),
             method: .accessibility
         )
         let pingReq = GenerationRequest(

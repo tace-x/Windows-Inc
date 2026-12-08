@@ -751,7 +751,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let writeLine = { (str: String) in
             stdout.write(Data((str + "\n").utf8))
         }
-        writeLine("=== WINDOW INC GEMINI DIAGNOSTICS ===")
+        writeLine("=== WINDOWS INC GEMINI DIAGNOSTICS ===")
         writeLine("Timestamp: \(Date().ISO8601Format())")
 
         do {
@@ -1087,7 +1087,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // UI-21: Closing main window keeps DOOM running
+        // UI-21: Closing main window keeps Windows Inc running
         return false
     }
 

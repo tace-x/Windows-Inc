@@ -9,9 +9,9 @@ struct BrandIdentityTests {
 
     @Test("DoomBrand metadata defines expected brand constants")
     func testBrandMetadata() {
-        #expect(DoomBrand.name == "Window Inc")
+        #expect(DoomBrand.name == "Windows Inc")
         #expect(DoomBrand.subtitle == "WINDOW CAPTURE & AI WORKSPACE")
-        #expect(DoomBrand.systemVersion == "Window Inc v1.0")
+        #expect(DoomBrand.systemVersion == "Windows Inc v1.0")
         #expect(!DoomBrand.tagline.isEmpty)
         #expect(!DoomBrand.subheadline.isEmpty)
         #expect(!DoomBrand.shortDescription.isEmpty)

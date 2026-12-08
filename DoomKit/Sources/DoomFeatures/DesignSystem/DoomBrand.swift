@@ -36,13 +36,6 @@ public struct DoomLogoView: View {
 
     public var body: some View {
         ZStack {
-            if showGlow {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(glowColor.opacity(0.35))
-                    .frame(width: size + 6, height: size + 6)
-                    .blur(radius: 6)
-            }
-
             #if canImport(AppKit)
             if let nsImage = NSImage(named: DoomBrand.logoImageName) {
                 Image(nsImage: nsImage)
@@ -50,21 +43,6 @@ public struct DoomLogoView: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: size, height: size)
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius)
-                            .stroke(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.35),
-                                        glowColor.opacity(0.55),
-                                        Color.black.opacity(0.30)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1
-                            )
-                    )
             } else {
                 proceduralLogoFallback
             }
@@ -76,46 +54,8 @@ public struct DoomLogoView: View {
     }
 
     private var proceduralLogoFallback: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.08, green: 0.12, blue: 0.28),
-                            Color(red: 0.04, green: 0.05, blue: 0.10)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            // Inner cybernetic ring
-            Circle()
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.18, green: 0.80, blue: 0.44),
-                            Color(red: 0.25, green: 0.55, blue: 0.95),
-                            Color.white.opacity(0.8)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: size * 0.06
-                )
-                .frame(width: size * 0.58, height: size * 0.58)
-
-            // Central apex node
-            Circle()
-                .fill(Color.white)
-                .frame(width: size * 0.18, height: size * 0.18)
-                .shadow(color: Color(red: 0.18, green: 0.80, blue: 0.44), radius: 3)
-        }
-        .frame(width: size, height: size)
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .stroke(Color.white.opacity(0.2), lineWidth: 1)
-        )
+        Color.clear
+            .frame(width: size, height: size)
     }
 }
 

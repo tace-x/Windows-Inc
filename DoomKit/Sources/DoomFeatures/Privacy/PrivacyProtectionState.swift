@@ -1,4 +1,5 @@
 import Foundation
+import DoomCore
 
 public enum LocalOverlayVisibility: String, Equatable, Sendable {
     case visibleInteractive
@@ -43,7 +44,7 @@ public enum FallbackMode: String, CaseIterable, Equatable, Sendable, Identifiabl
     case none = "None"
     case localHideWhileSharing = "Hide overlay locally while sharing"
     case shareDifferentWindow = "Share a single application window instead"
-    case separateDisplay = "Move Window Inc to an unshared display"
+    case separateDisplay = "Move Windows Inc to an unshared display"
 
     public var id: String { rawValue }
 }
@@ -246,7 +247,7 @@ public struct PrivacyProtectionState: Equatable, Sendable {
         case .notRequested:
             return "Privacy Mode is off."
         case .knownNotEffective:
-            return "Exclusion requested, but not effective for entire-screen sharing in Google Meet/Chrome on macOS 27. Window Inc may appear on your shared screen. To keep Window Inc private, share a single window or enable the local-hide fallback."
+            return "Exclusion requested, but not effective for entire-screen sharing in Google Meet/Chrome on macOS 27. \(BrandIdentity.appName) may appear on your shared screen. To keep \(BrandIdentity.appName) private, share a single window or enable the local-hide fallback."
         case .requestedUnverified(let method):
             return "Exclusion requested; not confirmed for \(method). It may appear on your shared screen."
         case .selfTestPassed(let api, let osBuild):

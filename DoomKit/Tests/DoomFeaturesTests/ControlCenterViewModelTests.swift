@@ -179,8 +179,8 @@ struct ControlCenterViewModelTests {
         await model.runDiagnostics()
 
         #expect(model.diagnosticsReport != nil)
-        #expect(model.exportedReportText.contains("=== DOOM AI CONTROL CENTER DIAGNOSTICS REPORT ==="))
-        #expect(model.exportedReportText.contains("DOOM Version: 1.0.0 (Build 42)"))
+        #expect(model.exportedReportText.contains("=== WINDOWS INC AI CONTROL CENTER DIAGNOSTICS REPORT ==="))
+        #expect(model.exportedReportText.contains("Windows Inc Version: 1.0.0 (Build 42)"))
         #expect(model.exportedReportText.contains("Success Rate: 90.0%"))
 
         model.prepareExportDiagnostics()

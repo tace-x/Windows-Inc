@@ -61,9 +61,9 @@ public struct DiagnosticsReport: Equatable, Sendable {
         let dateString = formatter.string(from: timestamp)
 
         var lines: [String] = []
-        lines.append("=== DOOM AI CONTROL CENTER DIAGNOSTICS REPORT ===")
+        lines.append("=== \(BrandIdentity.appName.uppercased()) AI CONTROL CENTER DIAGNOSTICS REPORT ===")
         lines.append("Generated at: \(dateString)")
-        lines.append("DOOM Version: \(appVersion) (Build \(appBuild))")
+        lines.append("\(BrandIdentity.appName) Version: \(appVersion) (Build \(appBuild))")
         lines.append("Bundle ID: \(bundleIdentifier)")
         lines.append("macOS Version: \(operatingSystemVersion)")
         lines.append("")

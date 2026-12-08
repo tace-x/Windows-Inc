@@ -1,14 +1,12 @@
-# DOOM — Native macOS AI Assistant
+# Windows Inc — Native macOS AI Assistant
 
-DOOM is a high-performance, privacy-conscious native macOS AI assistant built specifically for personal daily use. Operating globally across macOS applications, DOOM allows you to highlight text anywhere on your Mac, trigger an assistant chord, and receive fast, contextual AI explanations and summaries in a non-intrusive floating panel.
-
-> **Notice:** DOOM is an independent personal project and is not affiliated with, endorsed by, or connected to Marvel, Disney, id Software, Bethesda, or any of their affiliates or trademarks.
+Windows Inc is a high-performance, privacy-conscious native macOS AI assistant built specifically for personal daily use. Operating globally across macOS applications, Windows Inc allows you to highlight text anywhere on your Mac, trigger an assistant chord, and receive fast, contextual AI explanations and summaries in a non-intrusive floating panel.
 
 ---
 
 ## 1. Project Overview
 
-DOOM is written from scratch in modern Swift 6 with AppKit and SwiftUI. It operates as a lightweight menu bar utility with a floating assistant overlay panel. Unlike browser wrappers or bloated Electron apps, DOOM uses zero web views, starts instantly, executes with strict Swift 6 data-race safety, and consumes minimal system resources.
+Windows Inc is written from scratch in modern Swift 6 with AppKit and SwiftUI. It operates as a lightweight menu bar utility with a floating assistant overlay panel and embedded AI workspaces. It starts instantly, executes with strict Swift 6 data-race safety, and consumes minimal system resources.
 
 ---
 
@@ -28,17 +26,17 @@ All features below are verified by automated tests and physical device evaluatio
   - `⌘W` to close the panel.
   - `⌘C` to copy the response to the clipboard.
 - **Single-Flight & Lifecycle Discipline**: Duplicate activations during an active query are rejected. In-flight requests survive panel toggling. Application termination during acquisition gracefully waits for clipboard restoration before exiting.
-- **Local Packaging & Uninstallation**: Repeatable script-driven installation to `~/Applications/DOOM.app` and safe uninstaller with dry-run support.
+- **Local Packaging & Uninstallation**: Repeatable script-driven installation to `~/Applications/Windows Inc.app` and safe uninstaller with dry-run support.
 
 ---
 
 ## 3. Architecture Overview
 
-DOOM follows a strict three-layer architecture with unidirectional dependencies and strict compile-time boundary enforcement:
+Windows Inc follows a strict three-layer architecture with unidirectional dependencies and strict compile-time boundary enforcement:
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│                        DOOM App                        │
+│                    Windows Inc App                     │
 │          (AppDelegate, Lifecycle, App Structure)       │
 └───────────────────────────┬────────────────────────────┘
                             │ imports
@@ -91,7 +89,7 @@ Build Release configuration with all warnings treated as errors:
 
 ### Installing Locally
 
-To build, verify, stage, and install DOOM into your user Applications directory (`~/Applications/DOOM.app`):
+To build, verify, stage, and install Windows Inc into your user Applications directory (`~/Applications/Windows Inc.app`):
 ```bash
 ./scripts/install.sh
 ```
@@ -99,35 +97,35 @@ To build, verify, stage, and install DOOM into your user Applications directory 
 `install.sh` performs:
 1. Release compilation with `-warnings-as-errors`.
 2. Bundle structure verification (proper `Info.plist`, entitlements, architecture).
-3. Graceful termination of any active DOOM instance.
+3. Graceful termination of any active Windows Inc instance (`com.window.capture`).
 4. Backup preservation of any existing install.
-5. Installation into `~/Applications/DOOM.app`.
+5. Installation into `~/Applications/Windows Inc.app`.
 6. Code signature verification and headless smoke testing.
 
 ### Launching the Application
 
-Launch DOOM from the terminal:
+Launch Windows Inc from the terminal:
 ```bash
-open ~/Applications/DOOM.app
+open ~/Applications/"Windows Inc.app"
 ```
-Or launch **DOOM** from Spotlight or Finder in `~/Applications`.
+Or launch **Windows Inc** from Spotlight or Finder in `~/Applications`.
 
 ### Headless CLI Flags
-- Smoke test: `~/Applications/DOOM.app/Contents/MacOS/DOOM --doom-smoke-test`
-- Diagnostics: `~/Applications/DOOM.app/Contents/MacOS/DOOM --doom-diagnose`
+- Smoke test: `~/Applications/"Windows Inc.app"/Contents/MacOS/com.window.capture --smoke-test`
+- Diagnostics: `~/Applications/"Windows Inc.app"/Contents/MacOS/com.window.capture --diagnose`
 
 ---
 
 ## 6. Secure API Key Configuration
 
-DOOM uses Apple Data Protection Keychain (`kSecUseDataProtectionKeychain`) to store your Google Gemini API key. Keys are never logged, printed, or exported to disk.
+Windows Inc uses Apple Data Protection Keychain (`kSecUseDataProtectionKeychain`) to store your API keys. Keys are never logged, printed, or exported to disk.
 
 ### Setup Workflow:
-1. Launch DOOM.
-2. If setup is needed, the main Settings window opens automatically. (You can also open it via the menu bar status icon > **Settings…** or `⌘,`).
+1. Launch Windows Inc.
+2. If setup is needed, the main Settings window opens automatically. (You can also open it via the menu bar status icon > **Open Windows Inc…** or `⌘,`).
 3. In the **Gemini API Key** section:
    - Enter your Gemini API key (starts with `AIzaSy...`, 39 characters).
-   - Click **Save Key**. The key is stored securely in your macOS Keychain under service `com.tace.doom` and account `gemini-api-key`.
+   - Click **Save Key**. The key is stored securely in your macOS Keychain under service `com.window.capture` and account `gemini-api-key`.
 4. Click **Test Connection** to execute an end-to-end handshake with Gemini. Upon success, the UI displays `Connection verified` with round-trip latency.
 5. To remove your key at any time, click **Delete Key**.
 
@@ -135,17 +133,17 @@ DOOM uses Apple Data Protection Keychain (`kSecUseDataProtectionKeychain`) to st
 
 ## 7. Required macOS Permissions
 
-DOOM requires one macOS permission:
+Windows Inc requires one macOS permission:
 
 ### Accessibility (`AXIsProcessTrusted`)
-- **Purpose:** Allows DOOM to inspect the accessibility hierarchy and copy selected text from the active application using `AXUIElementCopyAttributeValue`.
+- **Purpose:** Allows Windows Inc to inspect the accessibility hierarchy and copy selected text from the active application using `AXUIElementCopyAttributeValue`.
 - **How to Grant:**
   1. Open **System Settings > Privacy & Security > Accessibility**.
-  2. Locate **DOOM** in the list and toggle the switch to **ON**.
-  3. If prompted, restart DOOM.
-- **Permission Recovery:** If DOOM is recompiled or re-signed, macOS TCC may invalidate the trust token. If DOOM reports `Accessibility permission required`, toggle DOOM OFF and ON in System Settings, or reset via terminal:
+  2. Locate **Windows Inc** in the list and toggle the switch to **ON**.
+  3. If prompted, restart Windows Inc.
+- **Permission Recovery:** If Windows Inc is recompiled or re-signed, macOS TCC may invalidate the trust token. If Windows Inc reports `Accessibility permission required`, toggle Windows Inc OFF and ON in System Settings, or reset via terminal:
   ```bash
-  tccutil reset Accessibility com.tace.doom
+  tccutil reset Accessibility com.window.capture
   ```
 
 ### Screen Recording
@@ -158,19 +156,19 @@ DOOM requires one macOS permission:
 
 | Shortcut | Scope | Function |
 |---|---|---|
-| **Double-tap `fn`** (Fn chord) | Global | Asks DOOM about currently highlighted text. |
+| **Double-tap `fn`** (Fn chord) | Global | Asks Windows Inc about currently highlighted text. |
 | **`Control+Shift+H`** | Global (Carbon) | Toggles the assistant panel visibility without cancelling active queries. |
 | **`Escape`** | Panel Key | Cancels active in-flight request, or closes/hides the panel if idle/finished. |
 | **`⌘W`** | Panel Key | Closes/hides the assistant panel. |
 | **`⌘C`** | Panel Key | Copies the displayed AI response to the clipboard. |
-| **`⌘,`** | Menu | Opens the DOOM Settings / Main Window. |
-| **`⌘Q`** | Menu | Quits DOOM cleanly (defers exit if clipboard restore is in flight). |
+| **`⌘,`** | Menu | Opens the Windows Inc Settings / Main Window. |
+| **`⌘Q`** | Menu | Quits Windows Inc cleanly (defers exit if clipboard restore is in flight). |
 
 ---
 
 ## 9. Testing and Verification
 
-DOOM includes an extensive automated verification pipeline.
+Windows Inc includes an extensive automated verification pipeline.
 
 ### Run Full Verification Suite
 ```bash
@@ -179,12 +177,8 @@ DOOM includes an extensive automated verification pipeline.
 `verify.sh` executes the entire quality gate:
 1. Xcode developer directory validation.
 2. Secret scan (`scripts/check-secrets.sh`) checking all files for credentials.
-3. Architecture review checks (`scripts/review-checks.sh`) enforcing 21 rules (layer boundaries, zero file writes, no hardcoded bundle IDs, no banned APIs).
-4. Unit tests with warnings as errors:
-   - `DoomCoreTests` (37 tests)
-   - `DoomServicesTests` (87 tests)
-   - `DoomFeaturesTests` (61 tests)
-   - Total: **185 tests in 24 suites (100% pass, 0 failures, 0 warnings)**.
+3. Architecture review checks (`scripts/review-checks.sh`) enforcing architectural rules (layer boundaries, zero file writes, no hardcoded bundle IDs, no banned APIs).
+4. Unit tests with warnings as errors (`DoomCoreTests`, `DoomServicesTests`, `DoomFeaturesTests`).
 5. Debug build and bundle verification.
 6. Headless smoke test of Debug build.
 7. Release build and bundle verification.
@@ -206,9 +200,9 @@ DOOM includes an extensive automated verification pipeline.
 
 ### Known Limitations
 1. **Gemini API Quota Limits (HTTP 429)**:
-   - Free-tier Gemini API keys are subject to Google request-per-minute and daily quota ceilings. When exhausted, DOOM surfaces `E-API-04` ("Gemini API quota exhausted for this account.") and blocks requests until the window resets.
+   - Free-tier Gemini API keys are subject to Google request-per-minute and daily quota ceilings. When exhausted, Windows Inc surfaces `E-API-04` ("Gemini API quota exhausted for this account.") and blocks requests until the window resets.
 2. **Password Field Protection**:
-   - DOOM intentionally refuses to extract text from secure input fields (`NSSecureTextField`, password fields). This is a security feature, not a defect (`E-SEL-03`).
+   - Windows Inc intentionally refuses to extract text from secure input fields (`NSSecureTextField`, password fields). This is a security feature, not a defect (`E-SEL-03`).
 3. **Opt-in Clipboard Fallback**:
    - For applications that do not support Accessibility text selection (e.g. non-standard canvas editors), text acquisition fails unless **Copy Fallback** is explicitly enabled in Settings.
 4. **Physical Verification Items (P1)**:
@@ -218,22 +212,22 @@ DOOM includes an extensive automated verification pipeline.
 
 | Issue | Cause | Resolution |
 |---|---|---|
-| **"Accessibility permission required"** (`E-PREREQ-01`) | macOS TCC token missing or invalidated after rebuild. | Open **System Settings > Privacy & Security > Accessibility**, remove and re-add DOOM, or run `tccutil reset Accessibility com.tace.doom`. |
+| **"Accessibility permission required"** (`E-PREREQ-01`) | macOS TCC token missing or invalidated after rebuild. | Open **System Settings > Privacy & Security > Accessibility**, remove and re-add Windows Inc, or run `tccutil reset Accessibility com.window.capture`. |
 | **"Gemini API key not configured"** (`E-PREREQ-03`) | API key missing from Keychain. | Open Settings (`⌘,`), enter a valid Gemini API key, and click **Save Key**. |
 | **"Connection test failed (401 / 400)"** | Invalid API key or malformed key string. | Verify your key in Google AI Studio, re-enter it, and test again. |
 | **"Rate limited / Quota exhausted"** (`E-API-03` / `E-API-04`) | Exceeded Gemini free-tier rate limits. | Wait for the quota cooldown window to reset, or check usage in Google Cloud console. |
-| **"No text selected"** (`E-SEL-01`) | Focus element has no highlighted text. | Highlight text in the target application before activating DOOM. |
-| **"Panel won't open"** | Carbon hotkey conflict. | Press `Control+Shift+H` or use the menu bar status item > **Open DOOM**. |
+| **"No text selected"** (`E-SEL-01`) | Focus element has no highlighted text. | Highlight text in the target application before activating Windows Inc. |
+| **"Panel won't open"** | Carbon hotkey conflict. | Press `Control+Shift+H` or use the menu bar status item > **Open Windows Inc…**. |
 
 ---
 
 ## 11. Privacy and Data-Handling Summary
 
-DOOM is designed around strict local privacy principles:
+Windows Inc is designed around strict local privacy principles:
 - **Zero Disk Writes for User Data**: Selected text and AI responses are held strictly in memory during an active request and immediately cleared. They are never written to disk, caches, temp files, or logs.
-- **Zero Analytics or Telemetry**: DOOM contains no tracking, telemetry, phone-home code, crash reporters, or background monitoring services.
+- **Zero Analytics or Telemetry**: Windows Inc contains no tracking, telemetry, phone-home code, crash reporters, or background monitoring services.
 - **Credential Isolation**: API keys reside strictly in the local macOS Keychain with Data Protection.
-- **Zero Screen Capture**: DOOM never captures screens, windows, or video frames.
+- **Zero Screen Capture**: Windows Inc never captures screens, windows, or video frames.
 - **Strict Error Sanitization**: All provider error messages are scrubbed of API key patterns prior to logging or UI presentation.
 
 ---
@@ -249,7 +243,7 @@ To perform a clean uninstallation:
 ```bash
 ./scripts/uninstall.sh
 ```
-This terminates DOOM, removes `~/Applications/DOOM.app`, deletes `com.tace.doom` preferences, and resets the Accessibility TCC permission.
+This terminates Windows Inc, removes `~/Applications/Windows Inc.app`, deletes `com.window.capture` preferences, and resets the Accessibility TCC permission.
 
 ---
 
@@ -265,10 +259,10 @@ This terminates DOOM, removes `~/Applications/DOOM.app`, deletes `com.tace.doom`
 | **M05** | Keychain and Gemini client integration | **COMPLETE** |
 | **M06** | End-to-end assistant flow & markdown rendering | **COMPLETE** |
 | **M07** | Security, privacy and permissions verification | **COMPLETE** |
-| **M08** | Full test run & regression suite (180 tests) | **COMPLETE** |
+| **M08** | Full test run & regression suite | **COMPLETE** |
 | **M09** | Release build, packaging & local installation | **COMPLETE** |
 | **M10** | Final acceptance audit (v1 Accepted: 130/130 P0 PASS) | **COMPLETE** |
-| **M11** | Post-acceptance hardening (5 fixes, 185 tests) | **COMPLETE** |
+| **M11** | Post-acceptance hardening | **COMPLETE** |
 | **M12** | Final project handover | **COMPLETE** |
 
-DOOM v1.0 is complete, hardened, and ready for daily use.
+Windows Inc v1.0 is complete, hardened, and ready for daily use.

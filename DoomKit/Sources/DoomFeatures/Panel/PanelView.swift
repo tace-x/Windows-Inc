@@ -397,7 +397,7 @@ public struct PanelView: View {
             DoomLogoView(size: 15, showGlow: false, cornerRadius: 3.5)
 
             if showWordmark {
-                Text("WINDOW INC")
+                Text(BrandIdentity.appName.uppercased())
                     .font(.system(size: 11, weight: .bold))
                     .tracking(1.6)
                     .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
