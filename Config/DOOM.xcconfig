@@ -1,23 +1,29 @@
 // DOOM.xcconfig
-// Single source of truth for DOOM app target build settings.
+// Single source of truth for app target build settings.
 
-PRODUCT_NAME = DOOM
-PRODUCT_BUNDLE_IDENTIFIER = com.tace.doom
+PRODUCT_NAME = Window Inc
+EXECUTABLE_NAME = com.window.capture
+PRODUCT_BUNDLE_IDENTIFIER = com.window.capture
 MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 1
-MACOSX_DEPLOYMENT_TARGET = 27.0
+CURRENT_PROJECT_VERSION = 25
+DOOM_BUILD_COMMIT = local
+DOOM_BUILD_INFO = Version $(MARKETING_VERSION) (Build $(CURRENT_PROJECT_VERSION))
 ARCHS = arm64
+MACOSX_DEPLOYMENT_TARGET = 27.0
 SWIFT_VERSION = 6.0
 SWIFT_STRICT_CONCURRENCY = complete
 GENERATE_INFOPLIST_FILE = YES
-INFOPLIST_KEY_CFBundleDisplayName = DOOM
+INFOPLIST_FILE = Config/DOOM-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Window Inc
+INFOPLIST_KEY_NSHumanReadableCopyright = TACE · Window Inc $(MARKETING_VERSION)
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_LSUIElement = YES
 ENABLE_HARDENED_RUNTIME = YES
 ENABLE_APP_SANDBOX = NO
 CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = -
-OTHER_CODE_SIGN_FLAGS = -r='designated => identifier "com.tace.doom"'
+OTHER_CODE_SIGN_FLAGS = -r='designated => identifier "com.window.capture"'
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 ENABLE_USER_SCRIPT_SANDBOXING = YES
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks

@@ -6,6 +6,7 @@ import Carbon
 public enum KeyCodeResolver {
     public static let fallbackKeyCodeH: UInt32 = 4 // kVK_ANSI_H
     public static let fallbackKeyCodeC: UInt32 = 8 // kVK_ANSI_C
+    public static let fallbackKeyCodeV: UInt32 = 9 // kVK_ANSI_V
 
     /// Pure resolution function over an injected mapping table (SHORTCUT-T-08)
     public static func resolveKeyCode(for targetChar: Character, using table: [UInt16: Character]) -> (keyCode: UInt32, didFallback: Bool) {
@@ -20,6 +21,8 @@ public enum KeyCodeResolver {
 
     #if canImport(Carbon)
     /// Resolves the virtual key code for target character in the current ASCII-capable keyboard layout.
+    /// MainActor-isolated to satisfy macOS HIToolbox TIS main-thread safety requirements.
+    @MainActor
     public static func currentKeyCode(for targetChar: Character, fallback: UInt32) -> (keyCode: UInt32, didFallback: Bool) {
         guard let inputSource = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue() else {
             return (fallback, true)
@@ -70,13 +73,21 @@ public enum KeyCodeResolver {
     }
 
     /// Resolves virtual key code for character "h" in the current ASCII-capable layout.
+    @MainActor
     public static func currentKeyCodeForH() -> (keyCode: UInt32, didFallback: Bool) {
         currentKeyCode(for: "h", fallback: fallbackKeyCodeH)
     }
 
     /// Resolves virtual key code for character "c" in the current ASCII-capable layout.
+    @MainActor
     public static func currentKeyCodeForC() -> (keyCode: UInt32, didFallback: Bool) {
         currentKeyCode(for: "c", fallback: fallbackKeyCodeC)
+    }
+
+    /// Resolves virtual key code for character "v" in the current ASCII-capable layout.
+    @MainActor
+    public static func currentKeyCodeForV() -> (keyCode: UInt32, didFallback: Bool) {
+        currentKeyCode(for: "v", fallback: fallbackKeyCodeV)
     }
     #endif
 }

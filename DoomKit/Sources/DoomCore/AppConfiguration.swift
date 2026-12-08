@@ -5,20 +5,36 @@ public struct AppConfiguration: Equatable, Sendable {
     public let bundleIdentifier: String
     public let version: String
     public let build: String
+    public let buildInfo: String?
 
-    public init(displayName: String, bundleIdentifier: String, version: String, build: String) {
+    public init(
+        displayName: String,
+        bundleIdentifier: String,
+        version: String,
+        build: String,
+        buildInfo: String? = nil
+    ) {
         self.displayName = displayName
         self.bundleIdentifier = bundleIdentifier
         self.version = version
         self.build = build
+        self.buildInfo = buildInfo
     }
 
     public static let fallback = AppConfiguration(
-        displayName: "DOOM",
-        bundleIdentifier: "local.doom.unbundled",
+        displayName: BrandIdentity.appName,
+        bundleIdentifier: BrandIdentity.unbundledFallbackBundleID,
         version: "0.0.0",
         build: "0"
     )
+
+    /// Formatted release/build string derived dynamically from bundle metadata.
+    public var versionDisplayString: String {
+        if let buildInfo, !buildInfo.isEmpty {
+            return buildInfo
+        }
+        return "Version \(version) (Build \(build))"
+    }
 
     public enum Key: String, Sendable {
         case displayName = "CFBundleDisplayName"
@@ -26,6 +42,7 @@ public struct AppConfiguration: Equatable, Sendable {
         case bundleIdentifier = "CFBundleIdentifier"
         case version = "CFBundleShortVersionString"
         case build = "CFBundleVersion"
+        case buildInfo = "CFBundleGetInfoString"
     }
 
     public static func load(from info: [String: Any]) throws(ConfigurationError) -> AppConfiguration {
@@ -80,11 +97,16 @@ public struct AppConfiguration: Equatable, Sendable {
             throw .invalidValue(key: Key.build.rawValue, reason: .notBuildFormat)
         }
 
+        let rawBuildInfo = (info[Key.buildInfo.rawValue] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedBuildInfo = (rawBuildInfo?.isEmpty == false) ? rawBuildInfo : nil
+
         return AppConfiguration(
             displayName: resolvedName,
             bundleIdentifier: trimmedBundleID,
             version: trimmedVersion,
-            build: trimmedBuild
+            build: trimmedBuild,
+            buildInfo: resolvedBuildInfo
         )
     }
 }

@@ -72,7 +72,7 @@ struct PrivacyProtectionStateTests {
         #expect(method.contains("Entire screen"))
         #expect(evidence.contains("display framebuffer"))
         #expect(state.statusDescription.contains("not effective for entire-screen sharing in Google Meet/Chrome on macOS 27"))
-        #expect(state.statusDescription.contains("DOOM may appear on your shared screen"))
+        #expect(state.statusDescription.contains("Window Inc may appear on your shared screen"))
         #expect(state.overlayStatusLine == "Exclusion requested; not confirmed for your sharing method. It may appear on your shared screen.")
     }
 

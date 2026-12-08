@@ -1,4 +1,5 @@
 import SwiftUI
+import DoomCore
 
 public struct StatusMenuContent: View {
     public let statusText: String
@@ -44,7 +45,7 @@ public struct StatusMenuContent: View {
 
             Divider()
 
-            Button("Ask DOOM About Selection") {
+            Button("Ask \(BrandIdentity.appName) About Selection") {
                 onAskSelection()
             }
             .disabled(!canAskSelection)
@@ -61,11 +62,11 @@ public struct StatusMenuContent: View {
 
             Divider()
 
-            Button("Open DOOM…") {
+            Button("Open \(BrandIdentity.appName)…") {
                 onOpenMainWindow()
             }
 
-            Button("Quit DOOM") {
+            Button("Quit \(BrandIdentity.appName)") {
                 onQuit()
             }
             .keyboardShortcut("q", modifiers: [.command])

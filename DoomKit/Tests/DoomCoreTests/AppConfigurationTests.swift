@@ -16,6 +16,22 @@ struct AppConfigurationTests {
         #expect(config.bundleIdentifier == "com.tace.doom")
         #expect(config.version == "0.1.0")
         #expect(config.build == "1")
+        #expect(config.buildInfo == nil)
+        #expect(config.versionDisplayString == "Version 0.1.0 (Build 1)")
+    }
+
+    @Test("CFBundleGetInfoString populates buildInfo and versionDisplayString")
+    func buildInfoOverridesDisplayString() throws {
+        let dict: [String: Any] = [
+            "CFBundleDisplayName": "DOOM",
+            "CFBundleIdentifier": "com.tace.doom",
+            "CFBundleShortVersionString": "0.1.0",
+            "CFBundleVersion": "25",
+            "CFBundleGetInfoString": "Version 0.1.0 (Build 25, commit abc1234, Release)"
+        ]
+        let config = try AppConfiguration.load(from: dict)
+        #expect(config.buildInfo == "Version 0.1.0 (Build 25, commit abc1234, Release)")
+        #expect(config.versionDisplayString == "Version 0.1.0 (Build 25, commit abc1234, Release)")
     }
 
     @Test("CFBundleName is used when CFBundleDisplayName is absent")

@@ -2,7 +2,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "failover-manager")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "failover-manager")
 
 public struct FailureAttemptReport: Equatable, Sendable {
     public let providerID: ProviderID

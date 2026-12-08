@@ -42,7 +42,24 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public private(set) var statusNotice: PanelStatusNotice?
     @ObservationIgnored private var noticeDismissTask: Task<Void, Never>?
 
+    /// Returns `true` when the floating DOOM assistant panel currently owns keyboard focus.
+    public var isFloatingPanelKey: Bool {
+        panel?.isKeyWindow == true
+    }
+
     public var activeMode: PanelMode = .doom
+
+    /// Returns the paste input expectation matching the currently active panel mode.
+    public var currentPasteExpectation: PasteInputExpectation {
+        if activeMode.isWebProvider {
+            return .richOrWebContent
+        } else if activeMode == .auto {
+            return .plainTextOnly
+        } else {
+            return .readOnly
+        }
+    }
+    public let webAIManager: WebAIManager
     public let geminiWebController: GeminiWebController
     /// Non-owning observation reference to the application-lifetime AUTO coordinator.
     /// Closing, hiding, or destroying `PanelController` must never alter AUTO execution.
@@ -58,7 +75,13 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public var onPrivacyModeChange: ((Bool) -> Void)?
     public var onVisibilityChangedHandler: ((Bool) -> Void)?
     public var onOpenInSafariHandler: (() -> Void)?
+    public var onOpenURLHandler: ((URL) -> Void)?
     public var onModeChangedHandler: ((PanelMode) -> Void)?
+    public var onLocalPasteValidationHandler: ((PasteInputExpectation) -> LocalPasteDirective)? {
+        didSet {
+            panel?.onLocalPasteValidation = onLocalPasteValidationHandler
+        }
+    }
     public var onThemeChangedHandler: ((AppTheme) -> Void)?
     public var onOpacityChangedHandler: ((Double) -> Void)?
     public var onSharedLayoutChangedHandler: ((CGPoint?, CGSize?) -> Void)?
@@ -71,14 +94,17 @@ public final class PanelController: NSObject, NSWindowDelegate {
 
     public init(
         assistant: AssistantController? = nil,
-        autoTypingCoordinator: AutoTypingCoordinator? = nil
+        autoTypingCoordinator: AutoTypingCoordinator? = nil,
+        webAIManager: WebAIManager? = nil
     ) {
         self.assistant = assistant
-        self.geminiWebController = GeminiWebController()
+        let resolvedWebAIManager = webAIManager ?? WebAIManager()
+        self.webAIManager = resolvedWebAIManager
+        self.geminiWebController = GeminiWebController(provider: resolvedWebAIManager.geminiProvider)
         self.autoTypingCoordinator = autoTypingCoordinator
         super.init()
 
-        self.geminiWebController.applyTheme(self.currentTheme)
+        self.webAIManager.applyTheme(self.currentTheme)
 
         if let assistant = assistant {
             self.state = PanelContentState(from: assistant.phase)
@@ -95,11 +121,23 @@ public final class PanelController: NSObject, NSWindowDelegate {
         self.init(assistant: assistant, autoTypingCoordinator: autoModeViewModel)
     }
 
+    public var activeWebProvider: BaseWebAIProvider? {
+        webAIManager.provider(for: activeMode)
+    }
+
+    public var activeWebProviderURL: URL? {
+        activeWebProvider?.currentURL ?? activeMode.webProviderID?.officialURL
+    }
+
+    public func resetWebSession(for providerID: WebAIProviderID) async {
+        await webAIManager.resetSession(for: providerID)
+    }
+
     public func setMode(_ mode: PanelMode) {
         guard self.activeMode != mode else { return }
         self.activeMode = mode
-        if mode == .gemini {
-            _ = geminiWebController.ensureWebViewCreated()
+        if mode.isWebProvider {
+            webAIManager.activate(mode: mode)
         } else if mode == .auto {
             autoTypingCoordinator?.reconnectPanelView()
         }
@@ -129,7 +167,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
     public func setTheme(_ theme: AppTheme) {
         guard self.currentTheme != theme else { return }
         self.currentTheme = theme
-        geminiWebController.applyTheme(theme)
+        webAIManager.applyTheme(theme)
         if let p = panel {
             p.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
         }
@@ -158,11 +196,15 @@ public final class PanelController: NSObject, NSWindowDelegate {
         notifyLayoutChanged()
     }
 
-    public func showStatusNotice(_ notice: PanelStatusNotice, autoDismissAfter: Duration? = .seconds(4)) {
+    public func showStatusNotice(
+        _ notice: PanelStatusNotice,
+        showPanelIfHidden: Bool = true,
+        autoDismissAfter: Duration? = .seconds(4)
+    ) {
         noticeDismissTask?.cancel()
         self.statusNotice = notice
         updateHostingView()
-        if !isVisible {
+        if showPanelIfHidden && !isVisible {
             show()
         }
         if let duration = autoDismissAfter {
@@ -318,6 +360,10 @@ public final class PanelController: NSObject, NSWindowDelegate {
                 self.handleClose()
             }
         }
+        newPanel.onLocalPasteValidation = onLocalPasteValidationHandler
+        newPanel.currentPasteExpectationProvider = { [weak self] in
+            self?.currentPasteExpectation ?? .richOrWebContent
+        }
         self.panel = newPanel
 
         let rootView = makePanelView()
@@ -337,6 +383,7 @@ public final class PanelController: NSObject, NSWindowDelegate {
             activeMode: self.activeMode,
             currentTheme: self.currentTheme,
             panelOpacity: self.panelOpacity,
+            webAIManager: self.webAIManager,
             geminiWebController: self.geminiWebController,
             autoModeViewModel: self.autoTypingCoordinator,
             onModeChanged: { [weak self] newMode in
@@ -349,7 +396,18 @@ public final class PanelController: NSObject, NSWindowDelegate {
                 self?.setOpacity(newOpacity)
             },
             onOpenInSafari: { [weak self] in
-                self?.onOpenInSafariHandler?()
+                if let url = self?.activeWebProviderURL, let urlHandler = self?.onOpenURLHandler {
+                    urlHandler(url)
+                } else {
+                    self?.onOpenInSafariHandler?()
+                }
+            },
+            onOpenExternalURL: { [weak self] url in
+                if let urlHandler = self?.onOpenURLHandler {
+                    urlHandler(url)
+                } else {
+                    self?.onOpenInSafariHandler?()
+                }
             },
             privacyStatusLine: (isPrivacyModeEnabled && !hideLocallyFallbackEnabled) ? "Exclusion requested; not confirmed for your sharing method. It may appear on your shared screen." : nil,
             statusNotice: self.statusNotice,
@@ -420,8 +478,8 @@ public final class PanelController: NSObject, NSWindowDelegate {
         let minSize = PanelGeometry.sharedMinSize
         p.minSize = minSize
 
-        if activeMode == .gemini {
-            _ = geminiWebController.ensureWebViewCreated()
+        if activeMode.isWebProvider {
+            webAIManager.activate(mode: activeMode)
         }
 
         let screenFrame = currentScreenVisibleFrame()

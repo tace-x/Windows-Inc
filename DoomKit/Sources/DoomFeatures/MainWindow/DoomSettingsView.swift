@@ -28,7 +28,10 @@ public struct DoomSettingsView: View {
             // 2. General & Workspace Section
             generalWorkspaceCard
 
-            // 3. Global Keyboard Shortcuts
+            // 3. Smart Paste Mode
+            smartPasteCard
+
+            // 4. Global Keyboard Shortcuts
             shortcutsCard
 
             // 4. Privacy & Display Exclusion
@@ -46,7 +49,7 @@ public struct DoomSettingsView: View {
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
-                Text("Select the visual appearance of the floating DOOM & Gemini assistant panel. The main application permanently retains its carbon-black control center design.")
+                Text("Select the visual appearance of the floating \(BrandIdentity.appName) assistant panel. The main application permanently retains its carbon-black control center design.")
                     .font(.system(size: 11))
                     .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
             }
@@ -211,6 +214,65 @@ public struct DoomSettingsView: View {
         .carbonCard(cornerRadius: 10)
     }
 
+    private var smartPasteCard: some View {
+        VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("SMART PASTE MODE")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
+
+                Text("Choose how Command + V prepares clipboard content inside \(BrandIdentity.appName) without changing your global shortcuts.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+            }
+
+            VStack(spacing: DoomTheme.Spacing.xs) {
+                ForEach(SmartPasteMode.allCases) { mode in
+                    let isSelected = model.smartPasteMode == mode
+                    Button(action: {
+                        model.setSmartPasteMode(mode)
+                    }) {
+                        HStack(spacing: DoomTheme.Spacing.s) {
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 13))
+                                .foregroundStyle(isSelected ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.mutedText)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(mode.displayName)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
+                                Text(mode.summary)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
+                            }
+
+                            Spacer()
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(
+                            isSelected
+                                ? DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.10)
+                                : DoomCarbonEmeraldTheme.elevatedSurface
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(
+                                    isSelected ? DoomCarbonEmeraldTheme.primaryEmerald : DoomCarbonEmeraldTheme.border,
+                                    lineWidth: isSelected ? 1.25 : 1
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Select Smart Paste mode \(mode.displayName)")
+                }
+            }
+        }
+        .padding(DoomTheme.Spacing.m)
+        .carbonCard(cornerRadius: 10)
+    }
+
     private var shortcutsCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
             Text("GLOBAL KEYBOARD SHORTCUTS")
@@ -219,25 +281,33 @@ public struct DoomSettingsView: View {
 
             VStack(spacing: DoomTheme.Spacing.s) {
                 shortcutRow(
+                    title: "Smart Copy to Clipboard",
+                    shortcut: "⌘ C",
+                    description: "Copies accessible selected text (up to 20,000 chars, multiline & Unicode) with formatting when exposed."
+                )
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                shortcutRow(
+                    title: "Smart Paste",
+                    shortcut: "⌘ V",
+                    description: "Pastes using the active Smart Paste mode (\(model.smartPasteMode.displayName)) without altering focus or external apps."
+                )
+
+                Divider().background(DoomCarbonEmeraldTheme.border)
+
+                shortcutRow(
                     title: "Toggle Floating Assistant Panel",
                     shortcut: "⌃ ⇧ H",
-                    description: "Instantly display or dismiss the native floating DOOM workspace."
+                    description: "Instantly display or dismiss the native floating \(BrandIdentity.appName) workspace."
                 )
 
                 Divider().background(DoomCarbonEmeraldTheme.border)
 
                 shortcutRow(
-                    title: "Master Copy to Clipboard",
-                    shortcut: "⌃ ⇧ Space",
-                    description: "Acquire foreground application selected text directly to macOS clipboard."
-                )
-
-                Divider().background(DoomCarbonEmeraldTheme.border)
-
-                shortcutRow(
-                    title: "Gemini Selection Handoff",
-                    shortcut: "⌃ ⇧ G",
-                    description: "Transfer active text selection into embedded Gemini Web."
+                    title: "\(BrandIdentity.appName) AI Selection Chord",
+                    shortcut: "fn + ⌃ + ⌥",
+                    description: "Acquires selected text in the active app and queries your selected AI provider."
                 )
             }
         }
@@ -369,7 +439,7 @@ public struct DoomSettingsView: View {
                         Text("Privacy Notice & Architecture")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
-                        Text("Review how DOOM handles your text selections, API calls, and local memory security.")
+                        Text("Review how \(BrandIdentity.appName) handles your text selections, API calls, and local memory security.")
                             .font(.system(size: 11))
                             .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                     }
@@ -392,7 +462,7 @@ public struct DoomSettingsView: View {
 
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.m) {
-            Text("ABOUT DOOM")
+            Text("ABOUT \(BrandIdentity.appName.uppercased())")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
@@ -410,6 +480,10 @@ public struct DoomSettingsView: View {
                         .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                     Text(model.versionText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
+
+                    Text("Bundle ID: \(model.bundleIdentifierText)")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
 

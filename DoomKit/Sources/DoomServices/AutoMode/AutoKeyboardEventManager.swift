@@ -14,7 +14,7 @@ import AppKit
 import Carbon
 #endif
 
-private let logger = Logger(subsystem: "doom", category: "auto-mode")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "auto-mode")
 
 #if canImport(CoreGraphics)
 private func autoModeEventTapCallback(

@@ -2,7 +2,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "assistant")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "assistant")
 
 public struct SelectionSummary: Equatable, Sendable {
     public let appName: String

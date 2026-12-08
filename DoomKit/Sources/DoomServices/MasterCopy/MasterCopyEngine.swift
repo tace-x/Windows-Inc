@@ -2,7 +2,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "master-copy")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "master-copy")
 
 @MainActor
 public final class MasterCopyEngine {

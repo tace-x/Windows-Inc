@@ -7,13 +7,26 @@ struct AutonomousTaskTests {
 
     @Test("PanelMode enum cases and display names")
     func testPanelMode() {
-        #expect(PanelMode.allCases.count == 3)
+        #expect(PanelMode.allCases == [.doom, .gemini, .chatgpt, .claude, .deepseek, .auto])
+        #expect(PanelMode.allCases.count == 6)
         #expect(PanelMode.doom.rawValue == "DOOM")
         #expect(PanelMode.gemini.rawValue == "GEMINI")
+        #expect(PanelMode.chatgpt.rawValue == "CHATGPT")
+        #expect(PanelMode.claude.rawValue == "CLAUDE")
+        #expect(PanelMode.deepseek.rawValue == "DEEPSEEK")
         #expect(PanelMode.auto.rawValue == "AUTO")
         #expect(PanelMode.doom.displayName == "DOOM")
         #expect(PanelMode.gemini.displayName == "GEMINI")
+        #expect(PanelMode.chatgpt.displayName == "CHATGPT")
+        #expect(PanelMode.claude.displayName == "CLAUDE")
+        #expect(PanelMode.deepseek.displayName == "DEEPSEEK")
         #expect(PanelMode.auto.displayName == "AUTO")
+        #expect(PanelMode.doom.isWebProvider == false)
+        #expect(PanelMode.auto.isWebProvider == false)
+        #expect(PanelMode.gemini.webProviderID == .gemini)
+        #expect(PanelMode.chatgpt.webProviderID == .chatgpt)
+        #expect(PanelMode.claude.webProviderID == .claude)
+        #expect(PanelMode.deepseek.webProviderID == .deepseek)
     }
 
     @Test("PermissionLevel ordering and hierarchy")

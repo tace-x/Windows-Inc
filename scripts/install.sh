@@ -2,11 +2,10 @@
 set -euo pipefail
 
 # scripts/install.sh
-# Production Release build and safe local installation to ~/Applications/DOOM.app.
-# Meets acceptance criteria PKG-01, PKG-02, PKG-03, LIFE-15.
+# Production Release build and safe local installation to ~/Applications/Window Inc.app.
 
 echo "=================================================="
-echo "DOOM — Release Build and Local Installation"
+echo "Window Inc (TACE) — Release Build & Installation"
 echo "=================================================="
 
 # 1. Build Release configuration with warnings as errors
@@ -21,37 +20,52 @@ echo "Step 2: Verifying Release bundle structure..."
 echo "Step 3: Running smoke test on Release build..."
 ./scripts/smoke-test.sh release
 
-# 4. Safely stop running DOOM instance if active
-if pgrep -x DOOM >/dev/null 2>&1; then
-    echo "Stopping currently running DOOM process..."
-    pkill -x DOOM || true
-    for _ in {1..10}; do
-        if ! pgrep -x DOOM >/dev/null 2>&1; then
-            break
-        fi
-        sleep 0.3
-    done
+# 4. Safely stop running instances if active
+for proc_name in "com.window.capture" "DOOM"; do
+    if pgrep -x "${proc_name}" >/dev/null 2>&1; then
+        echo "Stopping currently running ${proc_name} process..."
+        pkill -x "${proc_name}" || true
+        for _ in {1..10}; do
+            if ! pgrep -x "${proc_name}" >/dev/null 2>&1; then
+                break
+            fi
+            sleep 0.3
+        done
+    fi
+done
+
+# 5. Preserve WebKit sessions non-destructively from legacy identity (without deleting old data)
+LEGACY_ID="com.tace.doom"
+NEW_ID="com.window.capture"
+if [ -d "${HOME}/Library/WebKit/${LEGACY_ID}" ] && [ ! -d "${HOME}/Library/WebKit/${NEW_ID}" ]; then
+    echo "Migrating WebKit session storage (${LEGACY_ID} -> ${NEW_ID})..."
+    mkdir -p "${HOME}/Library/WebKit"
+    ditto "${HOME}/Library/WebKit/${LEGACY_ID}" "${HOME}/Library/WebKit/${NEW_ID}"
+fi
+if [ -e "${HOME}/Library/HTTPStorages/${LEGACY_ID}.binarycookies" ] && [ ! -e "${HOME}/Library/HTTPStorages/${NEW_ID}.binarycookies" ]; then
+    mkdir -p "${HOME}/Library/HTTPStorages"
+    ditto "${HOME}/Library/HTTPStorages/${LEGACY_ID}.binarycookies" "${HOME}/Library/HTTPStorages/${NEW_ID}.binarycookies"
 fi
 
-# 5. Destination setup in user home directory (never /Applications or sudo)
+# 6. Destination setup in user home directory (preserves legacy ~/Applications/DOOM.app untouched)
 TARGET_DIR="${HOME}/Applications"
-TARGET_APP="${TARGET_DIR}/DOOM.app"
+TARGET_APP="${TARGET_DIR}/Window Inc.app"
 mkdir -p "${TARGET_DIR}"
 
-SOURCE_APP="build/DerivedData/Build/Products/Release/DOOM.app"
+SOURCE_APP="build/DerivedData/Build/Products/Release/Window Inc.app"
 
-# 6. Preserve previous working copy during installation
+# 7. Preserve previous Window Inc working copy during installation
 BACKUP_DIR=""
 if [ -d "${TARGET_APP}" ]; then
-    BACKUP_DIR=$(mktemp -d "${TARGET_DIR}/.doom-backup-XXXXXX")
-    ditto "${TARGET_APP}" "${BACKUP_DIR}/DOOM.app"
+    BACKUP_DIR=$(mktemp -d "${TARGET_DIR}/.windowinc-backup-XXXXXX")
+    ditto "${TARGET_APP}" "${BACKUP_DIR}/Window Inc.app"
 fi
 
 rollback_on_failure() {
-    if [ -n "${BACKUP_DIR}" ] && [ -d "${BACKUP_DIR}/DOOM.app" ]; then
-        echo "WARNING: Installation step failed. Rolling back previous DOOM.app..." >&2
+    if [ -n "${BACKUP_DIR}" ] && [ -d "${BACKUP_DIR}/Window Inc.app" ]; then
+        echo "WARNING: Installation step failed. Rolling back previous Window Inc.app..." >&2
         rm -rf "${TARGET_APP}"
-        ditto "${BACKUP_DIR}/DOOM.app" "${TARGET_APP}"
+        ditto "${BACKUP_DIR}/Window Inc.app" "${TARGET_APP}"
         rm -rf "${BACKUP_DIR}"
     fi
 }
@@ -61,11 +75,22 @@ echo "Step 4: Installing to ${TARGET_APP}..."
 rm -rf "${TARGET_APP}"
 ditto "${SOURCE_APP}" "${TARGET_APP}"
 
-# 7. Verify installed copy signature and bundle integrity
+# 8. Verify installed copy signature and bundle integrity
 echo "Step 5: Verifying installed copy signature and bundle..."
 codesign --verify --deep --strict "${TARGET_APP}"
 ./scripts/verify-bundle.sh "${TARGET_APP}"
 ./scripts/smoke-test.sh "${TARGET_APP}"
+
+# 9. Keep LaunchServices pointing exclusively to canonical ~/Applications/Window Inc.app
+LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [ -x "${LSREG}" ]; then
+    REPO_ROOT=$(pwd)
+    "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Debug/Window Inc.app" >/dev/null 2>&1 || true
+    "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Release/Window Inc.app" >/dev/null 2>&1 || true
+    "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Debug/DOOM.app" >/dev/null 2>&1 || true
+    "${LSREG}" -u "${REPO_ROOT}/build/DerivedData/Build/Products/Release/DOOM.app" >/dev/null 2>&1 || true
+    "${LSREG}" -f "${TARGET_APP}" >/dev/null 2>&1 || true
+fi
 
 # Installation succeeded: clean up backup
 trap - ERR
@@ -76,9 +101,10 @@ fi
 echo "=================================================="
 echo "INSTALLATION SUCCESSFUL"
 echo "Target: ${TARGET_APP}"
-echo "Identifier: com.tace.doom"
+echo "Identifier: ${NEW_ID}"
+echo "Executable / Process: com.window.capture"
 echo "Architecture: arm64"
 echo ""
-echo "To launch DOOM:"
-echo "  open ~/Applications/DOOM.app"
+echo "To launch Window Inc:"
+echo "  open \"${TARGET_APP}\""
 echo "=================================================="

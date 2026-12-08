@@ -3,7 +3,7 @@ import Security
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "keychain")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "keychain")
 
 public protocol KeychainRawProviding: Sendable {
     func itemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus

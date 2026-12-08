@@ -2,7 +2,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "multi-provider")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "multi-provider")
 
 public final class MultiProviderManager: AIResponding, Sendable {
     public let geminiProvider: GeminiProvider

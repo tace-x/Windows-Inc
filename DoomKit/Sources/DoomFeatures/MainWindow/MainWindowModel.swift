@@ -224,6 +224,7 @@ public final class MainWindowModel {
 
     public let title: String
     public let versionText: String
+    public let bundleIdentifierText: String
     public let phaseNote: String
 
     public private(set) var status: Status = .ready
@@ -267,6 +268,7 @@ public final class MainWindowModel {
     public var panelTheme: AppTheme = .dark
     public var appTheme: AppTheme = .dark
     public var restorePanelLayout: Bool = true
+    public var smartPasteMode: SmartPasteMode = .automatic
     public var isPanelVisible: Bool = false
 
     // AI Control Center Section
@@ -363,8 +365,9 @@ public final class MainWindowModel {
         self.context = context
         self.dependencies = dependencies
         self.title = context.configuration.displayName
-        self.versionText = "Version \(context.configuration.version) (Build \(context.configuration.build), commit f8ec5da)"
-        self.phaseNote = "DOOM is an independent project and is not affiliated with or endorsed by Marvel, id Software, or Google."
+        self.versionText = context.configuration.versionDisplayString
+        self.bundleIdentifierText = context.configuration.bundleIdentifier
+        self.phaseNote = "\(BrandIdentity.appName) is developed by \(BrandIdentity.developerName) as an independent macOS workspace."
 
         self.copyFallbackEnabled = dependencies.preferences.copyFallbackEnabled
         let initialPrivacy = dependencies.isPrivacyModeEnabledProvider()
@@ -392,6 +395,7 @@ public final class MainWindowModel {
         self.panelTheme = dependencies.preferences.panelTheme
         self.appTheme = dependencies.preferences.panelTheme
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
+        self.smartPasteMode = dependencies.preferences.smartPasteMode
         self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
 
         let perm = dependencies.permissions.accessibilityState()
@@ -406,7 +410,7 @@ public final class MainWindowModel {
 
         if context.configurationIssue != nil {
             self.status = .degraded
-            self.statusText = "DOOM is running with default settings because its app information is incomplete."
+            self.statusText = "\(BrandIdentity.appName) is running with default settings because its app information is incomplete."
         } else {
             updateStatus()
         }
@@ -445,6 +449,7 @@ public final class MainWindowModel {
         self.panelTheme = dependencies.preferences.panelTheme
         self.appTheme = dependencies.preferences.panelTheme
         self.restorePanelLayout = dependencies.preferences.restorePanelLayout
+        self.smartPasteMode = dependencies.preferences.smartPasteMode
         self.isPanelVisible = dependencies.isPanelVisibleProvider?() ?? false
         let currentPrivacy = dependencies.isPrivacyModeEnabledProvider()
         self.privacyState.requested = currentPrivacy
@@ -460,7 +465,7 @@ public final class MainWindowModel {
     private func updateStatus() {
         if context.configurationIssue != nil {
             self.status = .degraded
-            self.statusText = "DOOM is running with default settings because its app information is incomplete."
+            self.statusText = "\(BrandIdentity.appName) is running with default settings because its app information is incomplete."
             return
         }
 
@@ -838,10 +843,10 @@ public final class MainWindowModel {
                     id: "accessibility",
                     service: "Accessibility",
                     displayName: "Accessibility",
-                    whyNeeded: "Acquires selected text from foreground macOS applications for instant AI answers and Master Copy shortcuts.",
+                    whyNeeded: "Acquires selected text from foreground macOS applications for instant AI answers and Smart Copy shortcuts.",
                     status: accStatus,
                     canReset: true,
-                    reauthorizationGuide: "Trigger selection or shortcut, then toggle DOOM ON in System Settings > Privacy & Security > Accessibility.",
+                    reauthorizationGuide: "Trigger selection or shortcut, then toggle \(BrandIdentity.appName) ON in System Settings > Privacy & Security > Accessibility.",
                     settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
                 ),
                 ManagedPermissionItem(
@@ -851,17 +856,17 @@ public final class MainWindowModel {
                     whyNeeded: "Detects active screen sharing and window visibility for strict display privacy and floating panel exclusion.",
                     status: .statusUnavailable,
                     canReset: true,
-                    reauthorizationGuide: "Toggle DOOM ON in System Settings > Privacy & Security > Screen & System Audio Recording.",
+                    reauthorizationGuide: "Toggle \(BrandIdentity.appName) ON in System Settings > Privacy & Security > Screen & System Audio Recording.",
                     settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
                 ),
                 ManagedPermissionItem(
                     id: "inputMonitoring",
                     service: "ListenEvent",
                     displayName: "Input Monitoring",
-                    whyNeeded: "Permits global keyboard chord and hotkey observation (Control+Shift+H, Control+Shift+Space, Control+Shift+G) when running in background.",
+                    whyNeeded: "Permits global keyboard chord and shortcut observation (fn + Control + Option, Control+Shift+H, Command+C/V) when running in background.",
                     status: .requiresUserAction,
                     canReset: true,
-                    reauthorizationGuide: "If global shortcuts are unresponsive, verify DOOM is listed in System Settings > Privacy & Security > Input Monitoring.",
+                    reauthorizationGuide: "If global shortcuts are unresponsive, verify \(BrandIdentity.appName) is listed in System Settings > Privacy & Security > Input Monitoring.",
                     settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
                 ),
                 ManagedPermissionItem(
@@ -888,7 +893,7 @@ public final class MainWindowModel {
             let result = await manager.resetPermission(service: item.service)
             self.lastPermissionResetResult = result
             if result.isSuccess {
-                self.permissionResetFeedbackMessage = "PERMISSIONS RESET INITIATED · \(item.displayName) reset completed. Relaunch DOOM or trigger the feature to reauthorize."
+                self.permissionResetFeedbackMessage = "PERMISSIONS RESET INITIATED · \(item.displayName) reset completed. Relaunch \(BrandIdentity.appName) or trigger the feature to reauthorize."
             } else {
                 self.permissionResetFeedbackMessage = "RESET FAILED: \(result.output)"
             }
@@ -913,7 +918,7 @@ public final class MainWindowModel {
             let result = await manager.resetAllPermissions()
             self.lastPermissionResetResult = result
             if result.isSuccess {
-                self.permissionResetFeedbackMessage = "PERMISSIONS RESET INITIATED · All DOOM permissions reset. Relaunch DOOM or trigger features to reauthorize."
+                self.permissionResetFeedbackMessage = "PERMISSIONS RESET INITIATED · All \(BrandIdentity.appName) permissions reset. Relaunch \(BrandIdentity.appName) or trigger features to reauthorize."
             } else {
                 self.permissionResetFeedbackMessage = "RESET FAILED: \(result.output)"
             }
@@ -1034,6 +1039,11 @@ public final class MainWindowModel {
     public func setRestorePanelLayout(_ restore: Bool) {
         self.restorePanelLayout = restore
         dependencies.preferences.restorePanelLayout = restore
+    }
+
+    public func setSmartPasteMode(_ mode: SmartPasteMode) {
+        self.smartPasteMode = mode
+        dependencies.preferences.smartPasteMode = mode
     }
 
     public func resetPanelLayout() {

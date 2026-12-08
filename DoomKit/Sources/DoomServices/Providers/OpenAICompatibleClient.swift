@@ -2,7 +2,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "openai-client")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "openai-client")
 
 private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(

@@ -1,8 +1,10 @@
 import Foundation
 
 public struct LaunchOptions: Equatable, Sendable {
-    public static let smokeTestFlag = "--doom-smoke-test"
-    public static let diagnoseFlag = "--doom-diagnose"
+    public static let smokeTestFlag = "--smoke-test"
+    public static let legacySmokeTestFlag = "--doom-smoke-test"
+    public static let diagnoseFlag = "--diagnose"
+    public static let legacyDiagnoseFlag = "--doom-diagnose"
 
     public let isSmokeTest: Bool
     public let isDiagnose: Bool
@@ -14,7 +16,7 @@ public struct LaunchOptions: Equatable, Sendable {
             return
         }
         let rest = arguments.dropFirst()
-        self.isSmokeTest = rest.contains(Self.smokeTestFlag)
-        self.isDiagnose = rest.contains(Self.diagnoseFlag)
+        self.isSmokeTest = rest.contains(Self.smokeTestFlag) || rest.contains(Self.legacySmokeTestFlag)
+        self.isDiagnose = rest.contains(Self.diagnoseFlag) || rest.contains(Self.legacyDiagnoseFlag)
     }
 }

@@ -3,7 +3,7 @@ import Observation
 import OSLog
 import DoomCore
 
-private let logger = Logger(subsystem: "doom", category: "auto-mode")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "auto-mode")
 
 /// Application-lifetime coordinator for AUTO mode key replacement.
 /// Owned by the main application composition root (`DOOMApp` / `AppDelegate`), never by the floating panel UI.

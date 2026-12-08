@@ -1,15 +1,23 @@
 import Foundation
+import AppKit
 import ApplicationServices
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "selection")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "selection")
 
 public protocol AXAttributeProviding: Sendable {
     func copyAttribute(element: AXUIElement, attribute: CFString) -> (status: AXError, value: CFTypeRef?)
     func copyParameterizedAttribute(element: AXUIElement, attribute: CFString, parameter: CFTypeRef) -> (status: AXError, value: CFTypeRef?)
     func setAttribute(element: AXUIElement, attribute: CFString, value: CFTypeRef) -> AXError
     func setMessagingTimeout(element: AXUIElement, seconds: Float) -> AXError
+    func isAttributeSettable(element: AXUIElement, attribute: CFString) -> (status: AXError, settable: Bool)
+}
+
+public extension AXAttributeProviding {
+    func isAttributeSettable(element: AXUIElement, attribute: CFString) -> (status: AXError, settable: Bool) {
+        (.attributeUnsupported, true)
+    }
 }
 
 public struct SystemAXAttributeProvider: AXAttributeProviding {
@@ -34,10 +42,24 @@ public struct SystemAXAttributeProvider: AXAttributeProviding {
     public func setMessagingTimeout(element: AXUIElement, seconds: Float) -> AXError {
         return AXUIElementSetMessagingTimeout(element, seconds)
     }
+
+    public func isAttributeSettable(element: AXUIElement, attribute: CFString) -> (status: AXError, settable: Bool) {
+        var settable = DarwinBoolean(false)
+        let status = AXUIElementIsAttributeSettable(element, attribute, &settable)
+        return (status, settable.boolValue)
+    }
 }
 
 public protocol AccessibilitySelectionReading: Sendable {
     func readSelectedText(from sourcePid: pid_t, bundleIdentifier: String?) async throws(TextAcquisitionError) -> String
+    func readSelectedRichText(from sourcePid: pid_t, bundleIdentifier: String?) async throws(TextAcquisitionError) -> RichTextSelectionPayload
+}
+
+public extension AccessibilitySelectionReading {
+    func readSelectedRichText(from sourcePid: pid_t, bundleIdentifier: String?) async throws(TextAcquisitionError) -> RichTextSelectionPayload {
+        let plain = try await readSelectedText(from: sourcePid, bundleIdentifier: bundleIdentifier)
+        return RichTextSelectionPayload(plainText: plain, rtfData: nil)
+    }
 }
 
 public final class AccessibilitySelectionReader: AccessibilitySelectionReading, Sendable {
@@ -65,12 +87,17 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
     }
 
     public func readSelectedText(from sourcePid: pid_t, bundleIdentifier: String?) async throws(TextAcquisitionError) -> String {
+        let payload = try await readSelectedRichText(from: sourcePid, bundleIdentifier: bundleIdentifier)
+        return payload.plainText
+    }
+
+    public func readSelectedRichText(from sourcePid: pid_t, bundleIdentifier: String?) async throws(TextAcquisitionError) -> RichTextSelectionPayload {
         do {
-            return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
+            return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<RichTextSelectionPayload, Error>) in
                 queue.async {
                     do {
-                        let text = try self.performRead(pid: sourcePid, bundleIdentifier: bundleIdentifier)
-                        continuation.resume(returning: text)
+                        let payload = try self.performRead(pid: sourcePid, bundleIdentifier: bundleIdentifier)
+                        continuation.resume(returning: payload)
                     } catch let error as TextAcquisitionError {
                         continuation.resume(throwing: error)
                     } catch {
@@ -85,7 +112,7 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
         }
     }
 
-    private func performRead(pid: pid_t, bundleIdentifier: String?) throws(TextAcquisitionError) -> String {
+    private func performRead(pid: pid_t, bundleIdentifier: String?) throws(TextAcquisitionError) -> RichTextSelectionPayload {
         let appEl = AXUIElementCreateApplication(pid)
         _ = provider.setMessagingTimeout(element: appEl, seconds: 1.0)
 
@@ -131,19 +158,19 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
 
         // Step 7: Strategy A (kAXSelectedTextAttribute)
         if let text = try strategyA(focused: focused) {
-            return text
+            return RichTextSelectionPayload(plainText: text, rtfData: nil)
         }
 
-        // Step 8: Strategy B (kAXSelectedTextRangeAttribute)
+        // Step 8: Strategy B (kAXSelectedTextRangeAttribute + optional attributed range)
         var hadZeroRange = false
-        if let text = try strategyB(focused: focused, hadZeroRange: &hadZeroRange) {
-            return text
+        if let payload = try strategyB(focused: focused, hadZeroRange: &hadZeroRange) {
+            return payload
         }
 
-        // Step 9: Strategy C (web content: AXSelectedTextMarkerRange)
+        // Step 9: Strategy C (web content: AXSelectedTextMarkerRange + optional attributed marker range)
         var hadEmptyWebMarker = false
-        if let text = try strategyC(candidates: [focused] + webAreaAncestors, hadEmptyWebMarker: &hadEmptyWebMarker) {
-            return text
+        if let payload = try strategyC(candidates: [focused] + webAreaAncestors, hadEmptyWebMarker: &hadEmptyWebMarker) {
+            return payload
         }
 
         // Step 10: Decision on failure classification
@@ -307,7 +334,7 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
 
     // MARK: - Strategy B
 
-    private func strategyB(focused: AXUIElement, hadZeroRange: inout Bool) throws(TextAcquisitionError) -> String? {
+    private func strategyB(focused: AXUIElement, hadZeroRange: inout Bool) throws(TextAcquisitionError) -> RichTextSelectionPayload? {
         let (status, val) = provider.copyAttribute(element: focused, attribute: kAXSelectedTextRangeAttribute as CFString)
         if status == .cannotComplete {
             throw TextAcquisitionError.timedOut
@@ -336,7 +363,13 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
 
         if paramStatus == .success, let str = paramVal as? String {
             if !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return str
+                let (attrStatus, attrVal) = provider.copyParameterizedAttribute(
+                    element: focused,
+                    attribute: kAXAttributedStringForRangeParameterizedAttribute as CFString,
+                    parameter: axValue
+                )
+                let rtf = (attrStatus == .success) ? Self.extractRTFData(from: attrVal, matchingPlainTextCount: str.count) : nil
+                return RichTextSelectionPayload(plainText: str, rtfData: rtf)
             }
         }
 
@@ -345,9 +378,10 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
 
     // MARK: - Strategy C
 
-    private func strategyC(candidates: [AXUIElement], hadEmptyWebMarker: inout Bool) throws(TextAcquisitionError) -> String? {
+    private func strategyC(candidates: [AXUIElement], hadEmptyWebMarker: inout Bool) throws(TextAcquisitionError) -> RichTextSelectionPayload? {
         let markerRangeAttr = "AXSelectedTextMarkerRange" as CFString
         let stringForMarkerAttr = "AXStringForTextMarkerRange" as CFString
+        let attrStringForMarkerAttr = "AXAttributedStringForTextMarkerRange" as CFString
 
         for candidate in candidates {
             let (status, markerVal) = provider.copyAttribute(element: candidate, attribute: markerRangeAttr)
@@ -367,7 +401,13 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
 
             if strStatus == .success, let str = strVal as? String {
                 if !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    return str
+                    let (attrStatus, attrVal) = provider.copyParameterizedAttribute(
+                        element: candidate,
+                        attribute: attrStringForMarkerAttr,
+                        parameter: marker
+                    )
+                    let rtf = (attrStatus == .success) ? Self.extractRTFData(from: attrVal, matchingPlainTextCount: str.count) : nil
+                    return RichTextSelectionPayload(plainText: str, rtfData: rtf)
                 } else {
                     hadEmptyWebMarker = true
                 }
@@ -375,5 +415,81 @@ public final class AccessibilitySelectionReader: AccessibilitySelectionReading, 
         }
 
         return nil
+    }
+
+    /// Converts an `AXAttributedString` into normalized RTF bytes only when actual visual formatting attributes exist.
+    static func extractRTFData(from rawValue: CFTypeRef?, matchingPlainTextCount expectedCount: Int? = nil) -> Data? {
+        guard let attributed = rawValue as? NSAttributedString,
+              attributed.length > 0,
+              attributed.string.count <= SelectionLimits.maxCharacters else {
+            return nil
+        }
+        if let expectedCount, attributed.string.count != expectedCount {
+            // Avoid mismatching truncated/stale AX attributed payloads
+            return nil
+        }
+
+        let mutable = NSMutableAttributedString(string: attributed.string)
+        let fullRange = NSRange(location: 0, length: attributed.length)
+        var hasFormatting = false
+
+        attributed.enumerateAttributes(in: fullRange, options: []) { attrs, range, _ in
+            var normalized: [NSAttributedString.Key: Any] = [:]
+
+            if let font = attrs[.font] as? NSFont {
+                normalized[.font] = font
+                hasFormatting = true
+            } else if let axFont = attrs[NSAttributedString.Key("AXFont")] as? [String: Any],
+                      let fontName = axFont["AXFontName"] as? String {
+                let fontSize = (axFont["AXFontSize"] as? NSNumber)?.doubleValue ?? NSFont.systemFontSize
+                if let font = NSFont(name: fontName, size: CGFloat(fontSize)) {
+                    normalized[.font] = font
+                    hasFormatting = true
+                }
+            }
+
+            if let color = attrs[.foregroundColor] as? NSColor {
+                normalized[.foregroundColor] = color
+                hasFormatting = true
+            } else if let rawColor = attrs[NSAttributedString.Key("AXForegroundColor")],
+                      CFGetTypeID(rawColor as CFTypeRef) == CGColor.typeID,
+                      let nsColor = NSColor(cgColor: (rawColor as! CGColor)) {
+                normalized[.foregroundColor] = nsColor
+                hasFormatting = true
+            }
+
+            if let bg = attrs[.backgroundColor] as? NSColor {
+                normalized[.backgroundColor] = bg
+                hasFormatting = true
+            }
+            if let underline = attrs[.underlineStyle] as? Int, underline != 0 {
+                normalized[.underlineStyle] = underline
+                hasFormatting = true
+            } else if let axUnderline = attrs[NSAttributedString.Key("AXUnderline")] as? Int, axUnderline != 0 {
+                normalized[.underlineStyle] = NSUnderlineStyle.single.rawValue
+                hasFormatting = true
+            }
+            if let strike = attrs[.strikethroughStyle] as? Int, strike != 0 {
+                normalized[.strikethroughStyle] = strike
+                hasFormatting = true
+            }
+            if let link = attrs[.link] {
+                normalized[.link] = link
+                hasFormatting = true
+            } else if let axLink = attrs[NSAttributedString.Key("AXLink")] {
+                normalized[.link] = axLink
+                hasFormatting = true
+            }
+
+            if !normalized.isEmpty {
+                mutable.addAttributes(normalized, range: range)
+            }
+        }
+
+        guard hasFormatting else { return nil }
+        return try? mutable.data(
+            from: NSRange(location: 0, length: mutable.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
     }
 }

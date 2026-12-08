@@ -2,15 +2,17 @@ import SwiftUI
 import DoomCore
 
 public enum DoomBrand {
-    public static let name: String = "DOOM"
-    public static let subtitle: String = "CYBER INTELLIGENCE SYSTEM"
-    public static let systemVersion: String = "DOOM v1.0"
-    public static let tagline: String = "CYBERNETIC INTELLIGENCE OS"
-    public static let subheadline: String = "Autonomous Multi-Provider Neural Command System"
-    public static let shortDescription: String = "DOOM is a native macOS cybernetic assistant and autonomous AI workspace."
-    public static let copyright: String = "Independent Native macOS Engineering · DOOM v1.0"
-    public static let logoImageName: String = "DoomLogo"
+    public static let name: String = BrandIdentity.appName
+    public static let subtitle: String = BrandIdentity.subtitle
+    public static let systemVersion: String = BrandIdentity.versionTag
+    public static let tagline: String = BrandIdentity.tagline
+    public static let subheadline: String = BrandIdentity.subheadline
+    public static let shortDescription: String = BrandIdentity.shortDescription
+    public static let copyright: String = BrandIdentity.copyright
+    public static let logoImageName: String = BrandIdentity.logoImageName
 }
+
+public typealias BrandLogoView = DoomLogoView
 
 public struct DoomLogoView: View {
     public let size: CGFloat

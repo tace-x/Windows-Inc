@@ -31,10 +31,10 @@ public final class PermissionResetManager: PermissionResetting, Sendable {
                 id: "accessibility",
                 service: "Accessibility",
                 displayName: "Accessibility",
-                whyNeeded: "Acquires selected text from foreground macOS applications for instant AI answers and Master Copy shortcuts.",
+                whyNeeded: "Acquires selected text from foreground macOS applications for instant AI answers and Smart Copy shortcuts.",
                 status: accessibilityStatus,
                 canReset: true,
-                reauthorizationGuide: "Trigger selection or shortcut, then toggle DOOM ON in System Settings > Privacy & Security > Accessibility.",
+                reauthorizationGuide: "Trigger selection or shortcut, then toggle \(BrandIdentity.appName) ON in System Settings > Privacy & Security > Accessibility.",
                 settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
             )
         )
@@ -55,7 +55,7 @@ public final class PermissionResetManager: PermissionResetting, Sendable {
                 whyNeeded: "Detects active screen sharing and window visibility for strict display privacy and floating panel exclusion.",
                 status: screenCaptureStatus,
                 canReset: true,
-                reauthorizationGuide: "Toggle DOOM ON in System Settings > Privacy & Security > Screen & System Audio Recording.",
+                reauthorizationGuide: "Toggle \(BrandIdentity.appName) ON in System Settings > Privacy & Security > Screen & System Audio Recording.",
                 settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
             )
         )
@@ -66,10 +66,10 @@ public final class PermissionResetManager: PermissionResetting, Sendable {
                 id: "inputMonitoring",
                 service: "ListenEvent",
                 displayName: "Input Monitoring",
-                whyNeeded: "Permits global keyboard chord and hotkey observation (Control+Shift+H, Control+Shift+Space, Control+Shift+G) when running in background.",
+                whyNeeded: "Permits global keyboard chord and shortcut observation (fn + Control + Option, Control+Shift+H, Command+C/V) when running in background.",
                 status: .requiresUserAction,
                 canReset: true,
-                reauthorizationGuide: "If global shortcuts are unresponsive, verify DOOM is listed in System Settings > Privacy & Security > Input Monitoring.",
+                reauthorizationGuide: "If global shortcuts are unresponsive, verify \(BrandIdentity.appName) is listed in System Settings > Privacy & Security > Input Monitoring.",
                 settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
             )
         )

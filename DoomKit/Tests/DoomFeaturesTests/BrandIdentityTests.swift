@@ -9,14 +9,14 @@ struct BrandIdentityTests {
 
     @Test("DoomBrand metadata defines expected brand constants")
     func testBrandMetadata() {
-        #expect(DoomBrand.name == "DOOM")
-        #expect(DoomBrand.subtitle == "CYBER INTELLIGENCE SYSTEM")
-        #expect(DoomBrand.systemVersion == "DOOM v1.0")
+        #expect(DoomBrand.name == "Window Inc")
+        #expect(DoomBrand.subtitle == "WINDOW CAPTURE & AI WORKSPACE")
+        #expect(DoomBrand.systemVersion == "Window Inc v1.0")
         #expect(!DoomBrand.tagline.isEmpty)
         #expect(!DoomBrand.subheadline.isEmpty)
         #expect(!DoomBrand.shortDescription.isEmpty)
-        #expect(!DoomBrand.copyright.isEmpty)
-        #expect(DoomBrand.logoImageName == "DoomLogo")
+        #expect(DoomBrand.copyright.contains("TACE"))
+        #expect(DoomBrand.logoImageName == "AppLogo")
     }
 
     @Test("DoomLogoView initializes with expected dimensions")

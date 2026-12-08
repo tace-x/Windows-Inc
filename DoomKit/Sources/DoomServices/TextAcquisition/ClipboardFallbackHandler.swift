@@ -3,7 +3,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "selection")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "selection")
 
 public protocol PasteboardItemDataProviding: Sendable {
     var types: [NSPasteboard.PasteboardType] { get }
@@ -15,8 +15,87 @@ public protocol PasteboardProviding: AnyObject {
     func getPasteboardItems() -> [any PasteboardItemDataProviding]
     func clearContents()
     func writeSnapshot(_ snapshot: [[NSPasteboard.PasteboardType: Data]])
+    func writeString(_ value: String) -> Bool
+    func writeRichText(plainText: String, rtfData: Data?) -> Bool
     func readString() -> String?
+    func inspectContentKind() -> ClipboardContentKind
+    func inspectRepresentations() -> ClipboardRepresentationSummary
     var isAccessDenied: Bool { get }
+}
+
+public extension PasteboardProviding {
+    func writeString(_ value: String) -> Bool {
+        false
+    }
+
+    func writeRichText(plainText: String, rtfData: Data?) -> Bool {
+        writeString(plainText)
+    }
+
+    func capturePreservableRawSnapshot(maxBytes: Int = ClipboardFallbackHandler.maxSnapshotBytes) throws(TextAcquisitionError) -> [[String: Data]] {
+        let items = getPasteboardItems()
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+        var snapshot: [[String: Data]] = []
+        var totalBytes = 0
+
+        for item in items {
+            var itemDict: [String: Data] = [:]
+            for type in item.types {
+                if type == concealed || type == transient {
+                    throw TextAcquisitionError.clipboardNotPreservable
+                }
+                guard let data = item.data(forType: type) else {
+                    throw TextAcquisitionError.clipboardNotPreservable
+                }
+                totalBytes += data.count
+                if totalBytes > maxBytes {
+                    throw TextAcquisitionError.clipboardNotPreservable
+                }
+                itemDict[type.rawValue] = data
+            }
+            snapshot.append(itemDict)
+        }
+        return snapshot
+    }
+
+    func writeRawSnapshot(_ snapshot: [[String: Data]]) {
+        let mapped: [[NSPasteboard.PasteboardType: Data]] = snapshot.map { dict in
+            var result: [NSPasteboard.PasteboardType: Data] = [:]
+            for (rawKey, data) in dict {
+                result[NSPasteboard.PasteboardType(rawValue: rawKey)] = data
+            }
+            return result
+        }
+        writeSnapshot(mapped)
+    }
+
+    func inspectRepresentations() -> ClipboardRepresentationSummary {
+        SystemPasteboardProvider.classifyRepresentations(items: getPasteboardItems(), plainText: readString())
+    }
+
+    func inspectContentKind() -> ClipboardContentKind {
+        let rep = inspectRepresentations()
+        if rep.isConcealedOrTransient {
+            return .concealedOrProtected
+        }
+        if let str = readString(), !str.isEmpty {
+            let isMultiline = str.contains("\n") || str.contains("\r")
+            let containsNonASCII = !str.allSatisfy(\.isASCII)
+            return .text(
+                characterCount: str.count,
+                isMultiline: isMultiline,
+                containsNonASCII: containsNonASCII
+            )
+        }
+        if rep.hasRichText {
+            return .text(characterCount: 1, isMultiline: false, containsNonASCII: false)
+        }
+        if rep.hasNonTextRepresentation {
+            return .nonText(hasImage: rep.hasImage, hasFileURL: rep.hasFileURL)
+        }
+        return .empty
+    }
 }
 
 extension NSPasteboardItem: PasteboardItemDataProviding {}
@@ -55,8 +134,58 @@ public final class SystemPasteboardProvider: PasteboardProviding {
         pasteboard.writeObjects(items)
     }
 
+    public func writeString(_ value: String) -> Bool {
+        pasteboard.clearContents()
+        return pasteboard.setString(value, forType: .string)
+    }
+
+    public func writeRichText(plainText: String, rtfData: Data?) -> Bool {
+        guard let rtfData, !rtfData.isEmpty else {
+            return writeString(plainText)
+        }
+        pasteboard.clearContents()
+        let item = NSPasteboardItem()
+        item.setData(rtfData, forType: .rtf)
+        item.setString(plainText, forType: .string)
+        return pasteboard.writeObjects([item])
+    }
+
     public func readString() -> String? {
         pasteboard.string(forType: .string)
+    }
+
+    public func inspectRepresentations() -> ClipboardRepresentationSummary {
+        let items = pasteboard.pasteboardItems ?? []
+        return Self.classifyRepresentations(items: items, plainText: pasteboard.string(forType: .string))
+    }
+
+    static func classifyRepresentations(
+        items: [any PasteboardItemDataProviding],
+        plainText: String?
+    ) -> ClipboardRepresentationSummary {
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+        var isProtected = false
+        var hasRich = false
+        var hasImage = false
+        var hasFile = false
+
+        for item in items {
+            for type in item.types {
+                if type == concealed || type == transient { isProtected = true }
+                if type == .rtf || type == .rtfd || type == .html { hasRich = true }
+                if type == .png || type == .tiff { hasImage = true }
+                if type == .fileURL { hasFile = true }
+            }
+        }
+        let hasPlain = !(plainText?.isEmpty ?? true)
+        return ClipboardRepresentationSummary(
+            hasPlainText: hasPlain,
+            hasRichText: hasRich,
+            hasFileURL: hasFile,
+            hasImage: hasImage,
+            isConcealedOrTransient: isProtected
+        )
     }
 
     public var isAccessDenied: Bool {
@@ -79,7 +208,8 @@ public final class ClipboardFallbackHandler: ClipboardFallbackHandling {
 
     public static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
     public static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
-    public static let maxSnapshotBytes: Int = 50 * 1024 * 1024 // 50 MB
+    nonisolated public static let maxSnapshotBytes: Int = 50 * 1024 * 1024 // 50 MB
+    nonisolated public static let syntheticCopyEventTag: Int64 = 0x444F4F4D_435059
 
     public init(pasteboard: any PasteboardProviding = SystemPasteboardProvider()) {
         self.pasteboard = pasteboard
@@ -93,34 +223,7 @@ public final class ClipboardFallbackHandler: ClipboardFallbackHandling {
 
         // Step 2: SNAPSHOT
         let c0 = pasteboard.changeCount
-        let items = pasteboard.getPasteboardItems()
-
-        // Concealed / Transient check
-        for item in items {
-            for type in item.types {
-                if type == Self.concealedType || type == Self.transientType {
-                    throw TextAcquisitionError.clipboardNotPreservable
-                }
-            }
-        }
-
-        var snapshot: [[NSPasteboard.PasteboardType: Data]] = []
-        var totalBytes = 0
-
-        for item in items {
-            var itemDict: [NSPasteboard.PasteboardType: Data] = [:]
-            for type in item.types {
-                guard let data = item.data(forType: type) else {
-                    throw TextAcquisitionError.clipboardNotPreservable
-                }
-                totalBytes += data.count
-                if totalBytes > Self.maxSnapshotBytes {
-                    throw TextAcquisitionError.clipboardNotPreservable
-                }
-                itemDict[type] = data
-            }
-            snapshot.append(itemDict)
-        }
+        let rawSnapshot = try pasteboard.capturePreservableRawSnapshot(maxBytes: Self.maxSnapshotBytes)
 
         // Step 3: Cancellation check before copy
         if Task.isCancelled {
@@ -153,7 +256,7 @@ public final class ClipboardFallbackHandler: ClipboardFallbackHandling {
         // Step 7: RESTORE (always runs after copy changed clipboard)
         var restoreSkipped = false
         if pasteboard.changeCount == c1 {
-            pasteboard.writeSnapshot(snapshot)
+            pasteboard.writeRawSnapshot(rawSnapshot)
         } else {
             restoreSkipped = true
             logger.notice("Clipboard changed again after DOOM copy; skipping restore")
@@ -175,10 +278,12 @@ public final class ClipboardFallbackHandler: ClipboardFallbackHandling {
         let src = CGEventSource(stateID: .combinedSessionState)
         if let down = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: true) {
             down.flags = [.maskCommand]
+            down.setIntegerValueField(.eventSourceUserData, value: Self.syntheticCopyEventTag)
             down.postToPid(pid)
         }
         if let up = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: false) {
             up.flags = []
+            up.setIntegerValueField(.eventSourceUserData, value: Self.syntheticCopyEventTag)
             up.postToPid(pid)
         }
     }

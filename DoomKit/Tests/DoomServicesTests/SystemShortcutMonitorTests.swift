@@ -189,4 +189,59 @@ struct SystemShortcutMonitorTests {
 
         monitor.stop()
     }
+
+    @Test("Command+C and Command+V yield expected events while repeats, extra modifiers, and synthetic DOOM fallback copies are ignored")
+    @MainActor
+    func testCommandCopyAndPasteMonitoring() async throws {
+        final class ChangeCountBox: @unchecked Sendable {
+            var value = 42
+        }
+        let checker = MutableFakePermissionChecker(trusted: true)
+        let simulatedChangeCount = ChangeCountBox()
+        let monitor = SystemShortcutMonitor(
+            permissions: checker,
+            pasteboardChangeCountProvider: { simulatedChangeCount.value }
+        )
+        monitor.start()
+
+        let task = Task { @MainActor () -> [ShortcutEvent] in
+            var received: [ShortcutEvent] = []
+            for await event in monitor.events {
+                received.append(event)
+                if received.count >= 2 {
+                    break
+                }
+            }
+            return received
+        }
+
+        let cCode = KeyCodeResolver.currentKeyCodeForC().keyCode
+        let vCode = KeyCodeResolver.currentKeyCodeForV().keyCode
+
+        // 1. Auto-repeats ignored
+        monitor.handleCommandShortcutKeyDown(keyCode: cCode, isExactCommandOnly: true, isRepeat: true, isLocal: false)
+        // 2. Non-Command or extra modifiers ignored
+        monitor.handleCommandShortcutKeyDown(keyCode: cCode, isExactCommandOnly: false, isRepeat: false, isLocal: false)
+        // 3. Synthetic self-posted fallback Cmd+C ignored
+        monitor.handleCommandShortcutKeyDown(
+            keyCode: cCode,
+            isExactCommandOnly: true,
+            isRepeat: false,
+            eventSourceTag: ClipboardFallbackHandler.syntheticCopyEventTag,
+            isLocal: false
+        )
+
+        // 4. Genuine Cmd+C and Cmd+V arrive with accurate changeCount and local/global origin
+        monitor.handleCommandShortcutKeyDown(keyCode: cCode, isExactCommandOnly: true, isRepeat: false, isLocal: false)
+        simulatedChangeCount.value = 43
+        monitor.handleCommandShortcutKeyDown(keyCode: vCode, isExactCommandOnly: true, isRepeat: false, isLocal: true)
+
+        let events = await task.value
+        #expect(events == [
+            .copyShortcut(initialChangeCount: 42, isOwnApplication: false),
+            .pasteShortcut(isOwnApplication: true)
+        ])
+
+        monitor.stop()
+    }
 }

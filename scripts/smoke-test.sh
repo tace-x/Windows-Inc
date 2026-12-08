@@ -8,11 +8,11 @@ CONFIG_RAW="${1:-debug}"
 case "${CONFIG_RAW}" in
     [Dd][Ee][Bb][Uu][Gg])
         CONFIGURATION="Debug"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/DOOM.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
         ;;
     [Rr][Ee][Ll][Ee][Aa][Ss][Ee])
         CONFIGURATION="Release"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/DOOM.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
         ;;
     *)
         if [ -d "${CONFIG_RAW}" ]; then
@@ -25,7 +25,7 @@ case "${CONFIG_RAW}" in
         ;;
 esac
 
-BINARY="${APP}/Contents/MacOS/DOOM"
+BINARY="${APP}/Contents/MacOS/com.window.capture"
 
 echo "Running smoke test on ${CONFIGURATION} build..."
 
@@ -43,7 +43,7 @@ python3 -c '
 import subprocess, sys, time
 
 proc = subprocess.Popen(
-    [sys.argv[1], "--doom-smoke-test"],
+    [sys.argv[1], "--smoke-test"],
     stdout=subprocess.PIPE,
     stderr=subprocess.PIPE,
     text=True
@@ -72,11 +72,11 @@ if [ $STATUS -ne 0 ]; then
     exit $STATUS
 fi
 
-if ! grep -Fxq "DOOM_SMOKE_OK" "${TMP_LOG}"; then
-    echo "ERROR: Expected output marker 'DOOM_SMOKE_OK' not found in stdout." >&2
+if ! grep -Fxq "WINDOW_SMOKE_OK" "${TMP_LOG}"; then
+    echo "ERROR: Expected output marker 'WINDOW_SMOKE_OK' not found in stdout." >&2
     echo "stdout output was:" >&2
     cat "${TMP_LOG}" >&2
     exit 1
 fi
 
-echo "Smoke test passed: DOOM_SMOKE_OK received, clean exit 0."
+echo "Smoke test passed: WINDOW_SMOKE_OK received, clean exit 0."

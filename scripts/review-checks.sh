@@ -79,8 +79,14 @@ check_pattern "R-PBXPROJ" "DEVELOPMENT_TEAM|SWIFT_DEFAULT_ACTOR_ISOLATION|SWIFT_
 # R-XCCONFIG: forbidden keys in Config/DOOM.xcconfig
 check_pattern "R-XCCONFIG" "DEVELOPMENT_TEAM|SWIFT_TREAT_WARNINGS_AS_ERRORS" Config/DOOM.xcconfig
 
-# R-BUNDLEID: hardcoded com.tace.doom in production Swift sources
-check_pattern "R-BUNDLEID" "com\.tace\.doom" DoomKit/Sources DOOM
+# R-BUNDLEID: hardcoded bundle identifiers forbidden outside dedicated identity/migration owners
+for file in $(grep -rlE "com\.window\.capture|com\.tace\.doom" DoomKit/Sources DOOM 2>/dev/null || true); do
+    if [ "$file" != "DoomKit/Sources/DoomCore/BrandIdentity.swift" ] && \
+       [ "$file" != "DoomKit/Sources/DoomServices/Migration/LegacyIdentityMigrator.swift" ]; then
+        echo "FAIL [R-BUNDLEID]: Hardcoded bundle ID found outside BrandIdentity/LegacyIdentityMigrator: $file" >&2
+        VIOLATIONS=$((VIOLATIONS + 1))
+    fi
+done
 
 # R-OWN-PANEL: NSPanel allowed only in DoomFeatures/Panel/DoomPanel.swift and PanelController.swift
 for file in $(grep -rl "NSPanel" DoomKit/Sources DOOM 2>/dev/null || true); do

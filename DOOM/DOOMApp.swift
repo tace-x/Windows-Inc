@@ -8,7 +8,7 @@ struct DOOMApp: App {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("DOOM", id: "main") {
+        Window(BrandIdentity.appName, id: "main") {
             MainWindowView(model: appDelegate.mainWindowModel)
         }
         .windowResizability(.contentSize)
@@ -37,8 +37,8 @@ struct DOOMApp: App {
                 }
             }
         } label: {
-            Image(systemName: "hexagon")
-                .accessibilityLabel("DOOM")
+            Image(BrandIdentity.menuBarIconName)
+                .accessibilityLabel(BrandIdentity.appName)
         }
     }
 }

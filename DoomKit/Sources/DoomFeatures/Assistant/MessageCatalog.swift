@@ -12,7 +12,7 @@ public enum PanelAction: Equatable, Sendable {
         switch self {
         case .close: return "Close"
         case .retry: return "Retry"
-        case .openSettings: return "Open DOOM Settings"
+        case .openSettings: return "Open \(BrandIdentity.appName) Settings"
         case .reviewPrivacy: return "Review…"
         case .grantAccess: return "Grant Access…"
         }
@@ -57,7 +57,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-ACC-01",
                 title: "Accessibility access needed",
-                message: "DOOM needs Accessibility access to read the text you select.",
+                message: "\(BrandIdentity.appName) needs Accessibility access to read the text you select.",
                 actions: [.openSettings],
                 isRetryable: false,
                 isWarning: true
@@ -66,7 +66,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-PRIV-01",
                 title: "Review the privacy notice",
-                message: "Before the first request, review how DOOM sends your selected text to Google Gemini.",
+                message: "Before the first request, review how \(BrandIdentity.appName) sends your selected text to Google Gemini.",
                 actions: [.reviewPrivacy],
                 isRetryable: false,
                 isWarning: true
@@ -75,7 +75,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-KEY-01",
                 title: "Add your Gemini API key",
-                message: "DOOM needs a Gemini API key to answer. Add one in DOOM Settings.",
+                message: "\(BrandIdentity.appName) needs a Gemini API key to answer. Add one in Settings.",
                 actions: [.openSettings],
                 isRetryable: false,
                 isWarning: true
@@ -89,7 +89,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-KC-01",
                 title: "Keychain unavailable",
-                message: "DOOM couldn't access its Keychain item. This build may not be signed with a development team.",
+                message: "\(BrandIdentity.appName) couldn't access its Keychain item. This build may not be signed with a development team.",
                 actions: [.openSettings],
                 isRetryable: false,
                 isWarning: true
@@ -133,7 +133,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-02",
                 title: "Can't read this selection",
-                message: "DOOM can't read the selection in \(app). Turning on Copy Fallback in Settings may help.",
+                message: "\(BrandIdentity.appName) can't read the selection in \(app). Turning on Copy Fallback in Settings may help.",
                 actions: [.openSettings, .close],
                 isRetryable: false,
                 isWarning: true
@@ -142,7 +142,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-09",
                 title: "Select text in another app",
-                message: "DOOM reads text you select in other apps, not in its own windows.",
+                message: "\(BrandIdentity.appName) reads text you select in other apps, not in its own windows.",
                 actions: [.close],
                 isRetryable: false,
                 isWarning: true
@@ -151,7 +151,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-03",
                 title: "Password field",
-                message: "DOOM doesn't read text from password fields.",
+                message: "\(BrandIdentity.appName) doesn't read text from password fields.",
                 actions: [.close],
                 isRetryable: false,
                 isWarning: true
@@ -187,7 +187,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-08",
                 title: "Clipboard access blocked",
-                message: "macOS blocked DOOM from reading the clipboard. You can change this in System Settings › Privacy & Security.",
+                message: "macOS blocked \(BrandIdentity.appName) from reading the clipboard. You can change this in System Settings › Privacy & Security.",
                 actions: [.close],
                 isRetryable: false,
                 isWarning: true
@@ -196,7 +196,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-06",
                 title: "Clipboard can't be preserved",
-                message: "Copy Fallback was skipped because your clipboard holds protected or unusually large content that DOOM couldn't safely restore.",
+                message: "Copy Fallback was skipped because your clipboard holds protected or unusually large content that \(BrandIdentity.appName) couldn't safely restore.",
                 actions: [.close],
                 isRetryable: false,
                 isWarning: true
@@ -205,7 +205,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-11",
                 title: "Editor selection unavailable",
-                message: "DOOM can't read code selected in this editor via Accessibility. Turn on Copy Fallback in DOOM Settings to acquire it.",
+                message: "\(BrandIdentity.appName) can't read code selected in this editor via Accessibility. Turn on Copy Fallback in Settings to acquire it.",
                 actions: [.openSettings, .close],
                 isRetryable: false,
                 isWarning: true
@@ -214,7 +214,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-SEL-12",
                 title: "Copy Fallback disabled",
-                message: "DOOM couldn't read the selection in \(app) with Accessibility, and Copy Fallback is turned off. Enable it in DOOM Settings to read code from this editor.",
+                message: "\(BrandIdentity.appName) couldn't read the selection in \(app) with Accessibility, and Copy Fallback is turned off. Enable it in Settings to read code from this editor.",
                 actions: [.openSettings, .close],
                 isRetryable: false,
                 isWarning: true
@@ -287,7 +287,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-API-01",
                 title: "API key rejected",
-                message: "Gemini didn't accept the API key. Replace it in DOOM Settings.",
+                message: "Gemini didn't accept the API key. Replace it in Settings.",
                 actions: [.openSettings],
                 isRetryable: false,
                 isWarning: false
@@ -332,7 +332,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-API-06",
                 title: "Model unavailable",
-                message: "The model \"\(model)\" isn't available for this key. Check the model in DOOM Settings.",
+                message: "The model \"\(model)\" isn't available for this key. Check the model in Settings.",
                 actions: [.openSettings],
                 isRetryable: false,
                 isWarning: false
@@ -376,7 +376,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-API-09",
                 title: "Request not accepted",
-                message: "Gemini rejected DOOM's request. DOOM may need an update.",
+                message: "Gemini rejected the request. \(BrandIdentity.appName) may need an update.",
                 actions: [.close],
                 isRetryable: false,
                 isWarning: false
@@ -413,7 +413,7 @@ public enum MessageCatalog {
             return MessagePresentation(
                 id: "E-GEN-03",
                 title: "Unreadable response",
-                message: "DOOM couldn't read Gemini's response.",
+                message: "\(BrandIdentity.appName) couldn't read Gemini's response.",
                 actions: [.retry],
                 isRetryable: true,
                 isWarning: false
@@ -474,6 +474,6 @@ public enum MessageCatalog {
         public static let incompleteResponse = "The response may be incomplete." // N-05
         public static let copied = "Copied" // N-06
         public static let emptyStateInstruction = "Select text in any app, then press Fn ⌃ ⌥." // N-07
-        public static let restoreSkipped = "Restoring the clipboard was skipped because it changed while DOOM was copying." // N-08
+        public static let restoreSkipped = "Restoring the clipboard was skipped because it changed while \(BrandIdentity.appName) was copying." // N-08
     }
 }

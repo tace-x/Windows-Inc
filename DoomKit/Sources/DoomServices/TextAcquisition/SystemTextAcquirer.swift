@@ -3,7 +3,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "selection")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "selection")
 
 @MainActor
 public final class SystemTextAcquirer: TextAcquiring {
@@ -34,6 +34,11 @@ public final class SystemTextAcquirer: TextAcquiring {
     }
 
     public func acquireSelection(copyFallbackEnabled: Bool) async throws(TextAcquisitionError) -> SelectedText {
+        let rich = try await acquireRichSelection(copyFallbackEnabled: copyFallbackEnabled)
+        return rich.selectedText
+    }
+
+    public func acquireRichSelection(copyFallbackEnabled: Bool) async throws(TextAcquisitionError) -> SelectedRichText {
         // Step 1: Verify Accessibility Trust
         guard permissions.accessibilityState() == .granted else {
             logger.notice("Acquisition aborted: Accessibility permission not granted")
@@ -58,13 +63,13 @@ public final class SystemTextAcquirer: TextAcquiring {
         let pid = frontApp.pid
         let t0 = Date()
 
-        // Step 3: Accessibility Path
+        // Step 3: Accessibility Path (with optional rich formatting preservation)
         do throws(TextAcquisitionError) {
-            let rawText = try await accessibilityReader.readSelectedText(from: pid, bundleIdentifier: bundleID)
-            let selectedText = try SelectionValidator.validate(rawText, source: source, method: .accessibility)
+            let payload = try await accessibilityReader.readSelectedRichText(from: pid, bundleIdentifier: bundleID)
+            let selectedText = try SelectionValidator.validate(payload.plainText, source: source, method: .accessibility)
             let elapsed = Date().timeIntervalSince(t0)
             logger.notice("Acquired selection via accessibility in \(String(format: "%.3f", elapsed))s (\(selectedText.characterCount) chars)")
-            return selectedText
+            return SelectedRichText(selectedText: selectedText, rtfData: payload.rtfData)
         } catch {
             switch error {
             case .unsupported, .editorSelectionUnavailable:
@@ -75,7 +80,7 @@ public final class SystemTextAcquirer: TextAcquiring {
                     let selectedText = try SelectionValidator.validate(rawText, source: source, method: .clipboard, restoreSkipped: restoreSkipped)
                     let elapsed = Date().timeIntervalSince(t0)
                     logger.notice("Acquired selection via clipboard fallback in \(String(format: "%.3f", elapsed))s (\(selectedText.characterCount) chars)")
-                    return selectedText
+                    return SelectedRichText(selectedText: selectedText, rtfData: nil)
                 } else {
                     logger.notice("Selection unsupported and clipboard fallback is disabled")
                     if error == .editorSelectionUnavailable {

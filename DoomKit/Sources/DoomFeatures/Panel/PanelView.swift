@@ -48,12 +48,14 @@ public struct PanelView: View {
     public let activeMode: PanelMode
     public let currentTheme: AppTheme
     public let panelOpacity: Double
+    public let webAIManager: WebAIManager?
     public let geminiWebController: GeminiWebController?
     public let autoModeViewModel: AutoModeViewModel?
     public let onModeChanged: ((PanelMode) -> Void)?
     public let onThemeChanged: ((AppTheme) -> Void)?
     public let onOpacityChanged: ((Double) -> Void)?
     public let onOpenInSafari: (() -> Void)?
+    public let onOpenExternalURL: ((URL) -> Void)?
     public let privacyStatusLine: String?
     public let statusNotice: PanelStatusNotice?
     public let onChooseFallback: (() -> Void)?
@@ -74,12 +76,14 @@ public struct PanelView: View {
         activeMode: PanelMode = .doom,
         currentTheme: AppTheme = .dark,
         panelOpacity: Double = 1.0,
+        webAIManager: WebAIManager? = nil,
         geminiWebController: GeminiWebController? = nil,
         autoModeViewModel: AutoModeViewModel? = nil,
         onModeChanged: ((PanelMode) -> Void)? = nil,
         onThemeChanged: ((AppTheme) -> Void)? = nil,
         onOpacityChanged: ((Double) -> Void)? = nil,
         onOpenInSafari: (() -> Void)? = nil,
+        onOpenExternalURL: ((URL) -> Void)? = nil,
         privacyStatusLine: String? = nil,
         statusNotice: PanelStatusNotice? = nil,
         onChooseFallback: (() -> Void)? = nil,
@@ -96,12 +100,14 @@ public struct PanelView: View {
         self.activeMode = activeMode
         self.currentTheme = currentTheme
         self.panelOpacity = panelOpacity
+        self.webAIManager = webAIManager
         self.geminiWebController = geminiWebController
         self.autoModeViewModel = autoModeViewModel
         self.onModeChanged = onModeChanged
         self.onThemeChanged = onThemeChanged
         self.onOpacityChanged = onOpacityChanged
         self.onOpenInSafari = onOpenInSafari
+        self.onOpenExternalURL = onOpenExternalURL
         self.privacyStatusLine = privacyStatusLine
         self.statusNotice = statusNotice
         self.onChooseFallback = onChooseFallback
@@ -125,7 +131,7 @@ public struct PanelView: View {
                 // Header (34 pt height) with designated window drag handle
                 headerView
                     .frame(height: 34)
-                    .padding(.horizontal, DoomTheme.Spacing.m)
+                    .padding(.horizontal, 12)
 
                 // Hairline divider
                 Rectangle()
@@ -144,13 +150,19 @@ public struct PanelView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     #if canImport(WebKit) && canImport(AppKit)
-                    if activeMode == .gemini, let controller = geminiWebController {
-                        GeminiWebView(
-                            controller: controller,
+                    if let activeWebProvider = resolvedActiveWebProvider {
+                        WebAIContainerView(
+                            provider: activeWebProvider,
                             currentTheme: currentTheme,
                             opacity: panelOpacity,
                             onOpacityChanged: onOpacityChanged,
-                            onOpenInSafari: onOpenInSafari,
+                            onOpenInBrowser: { url in
+                                if let onOpenExternalURL = onOpenExternalURL {
+                                    onOpenExternalURL(url)
+                                } else {
+                                    onOpenInSafari?()
+                                }
+                            },
                             onCopyHandoff: { text in
                                 let pb = NSPasteboard.general
                                 pb.clearContents()
@@ -314,49 +326,32 @@ public struct PanelView: View {
             WindowDragHandle()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            HStack(spacing: DoomTheme.Spacing.s) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(DoomCarbonEmeraldTheme.emerald(for: currentTheme))
-                        .frame(width: 7, height: 7)
-                        .shadow(color: DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.4), radius: 2)
+            HStack(spacing: 6) {
+                ViewThatFits(in: .horizontal) {
+                    // 1. Standard width: full DOOM brand badge + roomy mode pills
+                    HStack(spacing: 8) {
+                        doomBrandBadge(showWordmark: true)
+                        modePillContainer(content: modeSelectorStrip(horizontalPadding: 7, fontSize: 10))
+                    }
 
-                    Text("DOOM")
-                        .font(.system(size: 12, weight: .bold))
-                        .tracking(2.5)
-                        .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
-                }
-                .allowsHitTesting(false)
+                    // 2. Compact panel width (e.g., ~395-500pt): keep emerald status dot + all 6 modes visible without scrolling
+                    HStack(spacing: 6) {
+                        doomBrandBadge(showWordmark: false)
+                        modePillContainer(content: modeSelectorStrip(horizontalPadding: 5.5, fontSize: 9.5))
+                    }
 
-                // Segmented mode switcher: DOOM | GEMINI | AUTO
-                HStack(spacing: 2) {
-                    ForEach(PanelMode.allCases) { mode in
-                        Button(action: { onModeChanged?(mode) }) {
-                            Text(mode.displayName)
-                                .font(.system(size: 10, weight: activeMode == mode ? .bold : .medium))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3.5)
-                                .background(activeMode == mode ? DoomCarbonEmeraldTheme.elevated(for: currentTheme) : Color.clear)
-                                .foregroundStyle(activeMode == mode ? DoomCarbonEmeraldTheme.text(for: currentTheme) : DoomCarbonEmeraldTheme.textSec(for: currentTheme))
-                                .clipShape(RoundedRectangle(cornerRadius: 5))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .stroke(activeMode == mode ? DoomCarbonEmeraldTheme.stroke(for: currentTheme) : Color.clear, lineWidth: 0.5)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Switch to \(mode.displayName) mode")
+                    // 3. Narrow minimum width (< ~395pt): clipped horizontal scroll strip
+                    HStack(spacing: 6) {
+                        doomBrandBadge(showWordmark: false)
+                        modePillContainer(
+                            content: ScrollView(.horizontal, showsIndicators: false) {
+                                modeSelectorStrip(horizontalPadding: 6, fontSize: 9.5)
+                            }
+                        )
                     }
                 }
-                .padding(2)
-                .background(DoomCarbonEmeraldTheme.secondaryBg(for: currentTheme))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
-                )
 
-                Spacer()
+                Spacer(minLength: 2)
 
                 // Dynamic Theme Switcher
                 Button(action: {
@@ -396,6 +391,77 @@ public struct PanelView: View {
             }
         }
     }
+
+    private func doomBrandBadge(showWordmark: Bool) -> some View {
+        HStack(spacing: 6) {
+            DoomLogoView(size: 15, showGlow: false, cornerRadius: 3.5)
+
+            if showWordmark {
+                Text("WINDOW INC")
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(1.6)
+                    .foregroundStyle(DoomCarbonEmeraldTheme.text(for: currentTheme))
+                    .fixedSize()
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func modePillContainer<Content: View>(content: Content) -> some View {
+        content
+            .padding(2)
+            .background(DoomCarbonEmeraldTheme.secondaryBg(for: currentTheme))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(DoomCarbonEmeraldTheme.stroke(for: currentTheme), lineWidth: 1)
+            )
+    }
+
+    private func modeSelectorStrip(horizontalPadding: CGFloat, fontSize: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            ForEach(PanelMode.allCases) { mode in
+                Button(action: { onModeChanged?(mode) }) {
+                    Text(mode.displayName)
+                        .font(.system(size: fontSize, weight: activeMode == mode ? .bold : .medium))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, horizontalPadding)
+                        .padding(.vertical, 3.5)
+                        .background(activeMode == mode ? DoomCarbonEmeraldTheme.elevated(for: currentTheme) : Color.clear)
+                        .foregroundStyle(
+                            activeMode == mode
+                                ? DoomCarbonEmeraldTheme.text(for: currentTheme)
+                                : DoomCarbonEmeraldTheme.textSec(for: currentTheme)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5)
+                                .stroke(
+                                    activeMode == mode
+                                        ? DoomCarbonEmeraldTheme.emerald(for: currentTheme).opacity(0.65)
+                                        : Color.clear,
+                                    lineWidth: 0.8
+                                )
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Switch to \(mode.displayName) mode")
+            }
+        }
+    }
+
+    #if canImport(WebKit) && canImport(AppKit)
+    private var resolvedActiveWebProvider: BaseWebAIProvider? {
+        if let manager = webAIManager, let provider = manager.provider(for: activeMode) {
+            return provider
+        }
+        if activeMode == .gemini, let controller = geminiWebController {
+            return controller.provider
+        }
+        return nil
+    }
+    #endif
 
     private var isBusy: Bool {
         if activeMode != .doom {

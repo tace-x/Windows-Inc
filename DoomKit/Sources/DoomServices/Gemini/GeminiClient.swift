@@ -3,7 +3,7 @@ import DoomCore
 import OSLog
 import os
 
-private let logger = Logger(subsystem: "doom", category: "gemini")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "gemini")
 
 public struct RequestDiagnosticReport: Sendable, Equatable {
     public let startTimestamp: String

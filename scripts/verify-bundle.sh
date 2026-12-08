@@ -8,11 +8,11 @@ CONFIG_RAW="${1:-debug}"
 case "${CONFIG_RAW}" in
     [Dd][Ee][Bb][Uu][Gg])
         CONFIGURATION="Debug"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/DOOM.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
         ;;
     [Rr][Ee][Ll][Ee][Aa][Ss][Ee])
         CONFIGURATION="Release"
-        APP="build/DerivedData/Build/Products/${CONFIGURATION}/DOOM.app"
+        APP="build/DerivedData/Build/Products/${CONFIGURATION}/Window Inc.app"
         ;;
     *)
         if [ -d "${CONFIG_RAW}" ]; then
@@ -26,7 +26,7 @@ case "${CONFIG_RAW}" in
 esac
 
 PLIST="${APP}/Contents/Info.plist"
-BINARY="${APP}/Contents/MacOS/DOOM"
+BINARY="${APP}/Contents/MacOS/com.window.capture"
 
 echo "Verifying bundle at ${APP}..."
 
@@ -47,21 +47,27 @@ fi
 
 # 1. CFBundleIdentifier
 BUNDLE_ID=$(plutil -extract CFBundleIdentifier raw "${PLIST}" 2>/dev/null || true)
-if [ "${BUNDLE_ID}" != "com.tace.doom" ]; then
-    echo "ERROR: Expected bundle identifier 'com.tace.doom', got '${BUNDLE_ID}'" >&2
+if [ "${BUNDLE_ID}" != "com.window.capture" ]; then
+    echo "ERROR: Expected bundle identifier 'com.window.capture', got '${BUNDLE_ID}'" >&2
     exit 1
 fi
 
-# 2. CFBundleDisplayName & CFBundleExecutable
+# 2. CFBundleDisplayName, CFBundleName & CFBundleExecutable
 DISPLAY_NAME=$(plutil -extract CFBundleDisplayName raw "${PLIST}" 2>/dev/null || true)
-if [ "${DISPLAY_NAME}" != "DOOM" ]; then
-    echo "ERROR: Expected CFBundleDisplayName 'DOOM', got '${DISPLAY_NAME}'" >&2
+if [ "${DISPLAY_NAME}" != "Window Inc" ]; then
+    echo "ERROR: Expected CFBundleDisplayName 'Window Inc', got '${DISPLAY_NAME}'" >&2
+    exit 1
+fi
+
+BUNDLE_NAME=$(plutil -extract CFBundleName raw "${PLIST}" 2>/dev/null || true)
+if [ "${BUNDLE_NAME}" != "Window Inc" ]; then
+    echo "ERROR: Expected CFBundleName 'Window Inc', got '${BUNDLE_NAME}'" >&2
     exit 1
 fi
 
 EXECUTABLE=$(plutil -extract CFBundleExecutable raw "${PLIST}" 2>/dev/null || true)
-if [ "${EXECUTABLE}" != "DOOM" ]; then
-    echo "ERROR: Expected CFBundleExecutable 'DOOM', got '${EXECUTABLE}'" >&2
+if [ "${EXECUTABLE}" != "com.window.capture" ]; then
+    echo "ERROR: Expected CFBundleExecutable 'com.window.capture', got '${EXECUTABLE}'" >&2
     exit 1
 fi
 
@@ -120,4 +126,4 @@ if echo "${ENTITLEMENTS}" | grep -q 'com.apple.security.app-sandbox'; then
     exit 1
 fi
 
-echo "Bundle verification passed for ${CONFIGURATION}: com.tace.doom, arm64, hardened runtime, no sandbox."
+echo "Bundle verification passed for ${CONFIGURATION}: com.window.capture (Window Inc), arm64, hardened runtime, no sandbox."

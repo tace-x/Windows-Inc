@@ -12,16 +12,16 @@ for arg in "$@"; do
     fi
 done
 
-TARGET_APP="${HOME}/Applications/DOOM.app"
-BUNDLE_ID="com.tace.doom"
+TARGET_APP="${HOME}/Applications/Window Inc.app"
+BUNDLE_ID="com.window.capture"
 
 echo "=================================================="
-echo "DOOM — Uninstaller"
+echo "Window Inc — Uninstaller"
 echo "=================================================="
 
 echo "Planned uninstallation actions:"
-echo "1. Remind user to remove Keychain API key within DOOM (Keychain item: ${BUNDLE_ID} / gemini-api-key)."
-echo "2. Terminate any running DOOM application instance."
+echo "1. Remind user to remove Keychain API key within Window Inc (Keychain item: ${BUNDLE_ID} / gemini-api-key)."
+echo "2. Terminate any running Window Inc process (com.window.capture)."
 echo "3. Remove application bundle at ${TARGET_APP}."
 echo "4. Delete preferences domain: defaults delete ${BUNDLE_ID}."
 echo "5. Reset Accessibility permission: tccutil reset Accessibility ${BUNDLE_ID}."
@@ -51,10 +51,10 @@ case "${CONFIRMATION}" in
         ;;
 esac
 
-# 1. Quit running DOOM
-if pgrep -x DOOM >/dev/null 2>&1; then
-    echo "Stopping running DOOM instance..."
-    pkill -x DOOM || true
+# 1. Quit running Window Inc
+if pgrep -x com.window.capture >/dev/null 2>&1; then
+    echo "Stopping running Window Inc instance..."
+    pkill -x com.window.capture || true
     sleep 0.5
 fi
 

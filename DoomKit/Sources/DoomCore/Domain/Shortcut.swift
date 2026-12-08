@@ -10,6 +10,8 @@ public enum ShortcutEvent: Equatable, Sendable {
     case togglePanel
     case geminiHandoff
     case masterCopy
+    case copyShortcut(initialChangeCount: Int?, isOwnApplication: Bool)
+    case pasteShortcut(isOwnApplication: Bool)
 }
 
 public enum ActivationShortcutState: Equatable, Sendable {
@@ -39,3 +41,56 @@ public struct ShortcutStatus: Equatable, Sendable {
     }
 }
 
+/// Canonical shortcut bindings managed by `ShortcutManager`.
+public enum ManagedShortcutID: String, CaseIterable, Sendable {
+    case smartCopy
+    case smartPaste
+    case togglePanel
+    case aiActivationChord
+}
+
+/// Documents how DOOM prevents interfering with system and third-party shortcuts.
+public enum ShortcutOwnershipPolicy: Equatable, Sendable {
+    /// Only triggers when DOOM's floating panel owns key focus; passes through natively otherwise.
+    case doomOwnedInteractionOnly
+    /// Global Carbon hot key owned exclusively by DOOM with explicit conflict reporting if taken.
+    case exclusiveGlobalHotKey
+    /// Modifier chord observed passively without consuming other applications' key events.
+    case passiveGlobalObserver
+}
+
+/// Metadata and conflict state for a registered shortcut inside `ShortcutManager`.
+public struct ShortcutConflictEntry: Equatable, Sendable {
+    public let identifier: ManagedShortcutID
+    public let displayShortcut: String
+    public let ownershipPolicy: ShortcutOwnershipPolicy
+    public let isAvailable: Bool
+    public let conflictReason: String?
+
+    public init(
+        identifier: ManagedShortcutID,
+        displayShortcut: String,
+        ownershipPolicy: ShortcutOwnershipPolicy,
+        isAvailable: Bool,
+        conflictReason: String? = nil
+    ) {
+        self.identifier = identifier
+        self.displayShortcut = displayShortcut
+        self.ownershipPolicy = ownershipPolicy
+        self.isAvailable = isAvailable
+        self.conflictReason = conflictReason
+    }
+}
+
+/// Aggregate thread-safe shortcut health & conflict report exposed by `ShortcutManager`.
+public struct ShortcutConflictReport: Equatable, Sendable {
+    public let entries: [ShortcutConflictEntry]
+
+    public init(entries: [ShortcutConflictEntry]) {
+        self.entries = entries
+    }
+
+    public var hasConflicts: Bool {
+        entries.contains { !$0.isAvailable }
+    }
+}

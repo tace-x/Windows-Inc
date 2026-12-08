@@ -2,7 +2,7 @@ import Foundation
 import DoomCore
 import OSLog
 
-private let logger = Logger(subsystem: "doom", category: "autonomous-coordinator")
+private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "autonomous-coordinator")
 
 public enum AutonomousExecutionError: Error, Equatable, Sendable {
     case cancelled

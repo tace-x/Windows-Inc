@@ -24,6 +24,7 @@ private struct AppPreferences: PreferencesStoring {
     private let lastDoomPanelSizeKey = "lastDoomPanelSize"
     private let lastGeminiPanelSizeKey = "lastGeminiPanelSize"
     private let panelOpacityKey = "panelOpacity"
+    private let smartPasteModeKey = "smartPasteMode"
     private let providerConfigPrefix = "providerConfig_"
 
     var privacyNoticeAcknowledgedVersion: Int {
@@ -244,6 +245,19 @@ private struct AppPreferences: PreferencesStoring {
         }
     }
 
+    var smartPasteMode: SmartPasteMode {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: smartPasteModeKey),
+                  let mode = SmartPasteMode(rawValue: raw) else {
+                return .automatic
+            }
+            return mode
+        }
+        nonmutating set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: smartPasteModeKey)
+        }
+    }
+
     func providerConfiguration(for providerID: ProviderID) -> ProviderConfiguration {
         let key = providerConfigPrefix + providerID.rawValue
         guard let data = UserDefaults.standard.data(forKey: key),
@@ -268,13 +282,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let mainWindowModel: MainWindowModel
     let assistantController: AssistantController
     let panelController: PanelController
-    let shortcutMonitor: SystemShortcutMonitor
+    let shortcutMonitor: ShortcutManager
     let permissionChecker: SystemPermissionChecker
     let textAcquirer: any TextAcquiring
     let preferences: any PreferencesStoring
     let credentialStore: any CredentialStoring
     let geminiClient: any AIResponding
     let masterCopyEngine: MasterCopyEngine
+    let clipboardOperationsCoordinator: ClipboardOperationsCoordinator
     let autoKeyboardService: GlobalKeyboardEventService
     let autoTypingCoordinator: AutoTypingCoordinator
 
@@ -326,6 +341,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.lifecycleLogger = Logger(category: .lifecycle, configuration: loadedContext.configuration)
         self.configLogger = Logger(category: .configuration, configuration: loadedContext.configuration)
 
+        // Preserve preferences, panel layout, provider configs, and analytics from legacy identity once
+        if !loadedContext.launchOptions.isSmokeTest {
+            LegacyIdentityMigrator.migrateUserDefaultsIfNeeded()
+        }
+
         let prefs = AppPreferences()
         self.preferences = prefs
         let perms = SystemPermissionChecker()
@@ -336,8 +356,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.textAcquirer = acquirer
 
-        let monitor = SystemShortcutMonitor(permissions: perms)
-        self.shortcutMonitor = monitor
+        let monitor = SystemShortcutMonitor(
+            permissions: perms,
+            pasteboardChangeCountProvider: {
+                NSPasteboard.general.changeCount
+            }
+        )
+        let shortcutManager = ShortcutManager(monitor: monitor)
+        self.shortcutMonitor = shortcutManager
 
         let keyStore = KeychainCredentialStore(
             service: loadedContext.configuration.bundleIdentifier,
@@ -378,6 +404,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.masterCopyEngine = copyEngine
 
+        let clipboardOps = ClipboardOperationsCoordinator(
+            textAcquirer: acquirer,
+            permissions: perms,
+            pasteboard: SystemPasteboardProvider(),
+            ownBundleIdentifier: loadedContext.configuration.bundleIdentifier,
+            ownProcessIdentifier: ProcessInfo.processInfo.processIdentifier,
+            frontmostAppProvider: {
+                NSWorkspace.shared.frontmostApplication.map {
+                    ($0.processIdentifier, $0.bundleIdentifier, $0.localizedName)
+                }
+            }
+        )
+        self.clipboardOperationsCoordinator = clipboardOps
+
         let keyboardService = GlobalKeyboardEventService(
             permissions: perms,
             ownProcessIdentifier: ProcessInfo.processInfo.processIdentifier,
@@ -387,6 +427,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let coordinator = AutoTypingCoordinator(keyboardService: keyboardService)
         self.autoTypingCoordinator = coordinator
         let controller = PanelController(assistant: assistant, autoTypingCoordinator: coordinator)
+        monitor.isFloatingPanelKeyProvider = { [weak controller] in
+            controller?.isFloatingPanelKey ?? false
+        }
         controller.activeMode = prefs.activePanelMode
         controller.currentTheme = prefs.panelTheme
         controller.panelOpacity = prefs.panelOpacity
@@ -427,8 +470,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 prefs.lastPanelSize = nil
             }
         }
-        controller.onOpenInSafariHandler = {
-            NSWorkspace.shared.open(GeminiWebController.geminiURL)
+        controller.onOpenURLHandler = { url in
+            let scheme = url.scheme?.lowercased()
+            guard scheme == "https" || scheme == "http" else { return }
+            NSWorkspace.shared.open(url)
+        }
+        controller.onOpenInSafariHandler = { [weak controller] in
+            let url = controller?.activeWebProviderURL ?? GeminiWebController.geminiURL
+            NSWorkspace.shared.open(url)
         }
         controller.onOpacityChangedHandler = { [prefs] newOpacity in
             prefs.panelOpacity = newOpacity
@@ -462,8 +511,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return false
                 }
             },
-            shortcutStatusProvider: { [weak monitor] in
-                monitor?.status ?? ShortcutStatus(
+            shortcutStatusProvider: { [weak shortcutManager] in
+                shortcutManager?.status ?? ShortcutStatus(
                     activation: .needsAccessibility,
                     panelToggle: .available
                 )
@@ -599,6 +648,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        controller.onLocalPasteValidationHandler = { [weak self, weak controller] expectation in
+            guard let self = self else {
+                return expectation == .plainTextOnly ? .nativePlainText : .nativeRichOrDefault
+            }
+            let directive = self.clipboardOperationsCoordinator.prepareLocalSmartPaste(
+                for: expectation,
+                mode: self.preferences.smartPasteMode
+            )
+            if case .reject(let suitability) = directive {
+                self.presentPasteSuitabilityFailureIfNeeded(suitability, controller: controller, announceOnlyWhenVisible: false)
+            }
+            return directive
+        }
+
         controller.onThemeChangedHandler = { [prefs, weak self] newTheme in
             prefs.panelTheme = newTheme
             self?.mainWindowModel.panelTheme = newTheme
@@ -659,16 +722,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(1))
                 let hasVisibleWindow = NSApp.windows.contains { $0.isVisible }
                 if hasVisibleWindow {
-                    FileHandle.standardOutput.write(Data("DOOM_SMOKE_OK\n".utf8))
+                    FileHandle.standardOutput.write(Data("\(BrandIdentity.smokeTestMarker)\n".utf8))
                     NSApp.terminate(nil)
                 } else {
-                    FileHandle.standardError.write(Data("DOOM_SMOKE_FAIL: No visible window\n".utf8))
+                    FileHandle.standardError.write(Data("WINDOW_SMOKE_FAIL: No visible window\n".utf8))
                     exit(EXIT_FAILURE)
                 }
             }
-        } else if !mainWindowModel.isSetupComplete {
-            // LIFE-01: First launch or setup needed opens the main window
-            openMainWindow()
+        } else {
+            if !mainWindowModel.isSetupComplete {
+                // LIFE-01: First launch or setup needed opens the main window
+                openMainWindow()
+            }
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                let (migrated, _) = await LegacyIdentityMigrator.migrateKeychainCredentialsIfNeeded(
+                    targetService: self.context.configuration.bundleIdentifier
+                )
+                if !migrated.isEmpty {
+                    await self.mainWindowModel.refresh()
+                }
+            }
         }
     }
 
@@ -677,7 +751,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let writeLine = { (str: String) in
             stdout.write(Data((str + "\n").utf8))
         }
-        writeLine("=== DOOM GEMINI DIAGNOSTICS ===")
+        writeLine("=== WINDOW INC GEMINI DIAGNOSTICS ===")
         writeLine("Timestamp: \(Date().ISO8601Format())")
 
         do {
@@ -737,6 +811,181 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .masterCopy, .geminiHandoff:
             lifecycleLogger.notice("Shortcut event received: masterCopy")
             handleMasterCopy()
+        case .copyShortcut(let initialChangeCount, let isOwnApplication):
+            handleCommandCopyShortcut(initialChangeCount: initialChangeCount, isOwnApplication: isOwnApplication)
+        case .pasteShortcut(let isOwnApplication):
+            handleCommandPasteShortcut(isOwnApplication: isOwnApplication)
+        }
+    }
+
+    private func handleCommandCopyShortcut(initialChangeCount: Int?, isOwnApplication: Bool) {
+        Task { @MainActor in
+            let outcome = await self.clipboardOperationsCoordinator.handleCopyShortcut(
+                initialChangeCount: initialChangeCount,
+                isLocalOwnApp: isOwnApplication
+            )
+
+            switch outcome {
+            case .copiedByTargetApp(let count):
+                self.panelController.dismissStatusNotice()
+                if let count = count {
+                    let formatted = NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
+                    self.postAccessibilityNotification("Copied \(formatted) characters")
+                } else {
+                    self.postAccessibilityNotification("Copied to clipboard")
+                }
+
+            case .copiedViaAccessibility(let count, let preservedFormatting):
+                let formatted = NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
+                let suffix = preservedFormatting ? " (formatting preserved)" : ""
+                self.showNonDisruptiveNotice(
+                    PanelStatusNotice(message: "Copied \(formatted) characters\(suffix)", style: .info),
+                    on: self.panelController,
+                    onlyWhenVisible: true,
+                    autoDismissAfter: .seconds(2)
+                )
+                self.postAccessibilityNotification("Copied \(formatted) characters")
+
+            case .emptyOrBlocked(let reason, _):
+                self.showNonDisruptiveNotice(
+                    PanelStatusNotice(message: reason, style: .info),
+                    on: self.panelController,
+                    onlyWhenVisible: true,
+                    autoDismissAfter: .seconds(3)
+                )
+                self.postAccessibilityNotification(reason)
+
+            case .selectionTooLarge(let count, let limit):
+                let formattedCount = NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
+                let formattedLimit = NumberFormatter.localizedString(from: NSNumber(value: limit), number: .decimal)
+                self.showNonDisruptiveNotice(
+                    PanelStatusNotice(
+                        message: "Selection too large (\(formattedCount) chars; limit \(formattedLimit))",
+                        style: .error
+                    ),
+                    on: self.panelController,
+                    onlyWhenVisible: true
+                )
+                self.postAccessibilityNotification("Selection too large")
+
+            case .permissionDenied:
+                self.mainWindowModel.checkAccessibilityPermission()
+                self.showNonDisruptiveNotice(
+                    PanelStatusNotice(
+                        message: "Accessibility permission needed for Smart Copy",
+                        style: .warning,
+                        actionTitle: "Settings"
+                    ),
+                    on: self.panelController,
+                    onlyWhenVisible: true
+                )
+                self.postAccessibilityNotification("Accessibility permission needed")
+
+            case .secureField:
+                self.showNonDisruptiveNotice(
+                    PanelStatusNotice(
+                        message: "Cannot copy from password or secure field",
+                        style: .warning
+                    ),
+                    on: self.panelController,
+                    onlyWhenVisible: true
+                )
+                self.postAccessibilityNotification("Cannot copy from secure field")
+            }
+        }
+    }
+
+    private func showNonDisruptiveNotice(
+        _ notice: PanelStatusNotice,
+        on controller: PanelController?,
+        onlyWhenVisible: Bool,
+        autoDismissAfter: Duration? = nil
+    ) {
+        guard !onlyWhenVisible || (controller?.isVisible == true) else { return }
+        controller?.showStatusNotice(notice, showPanelIfHidden: false, autoDismissAfter: autoDismissAfter)
+    }
+
+    private func presentPasteSuitabilityFailureIfNeeded(
+        _ suitability: PasteTargetSuitability,
+        controller: PanelController?,
+        announceOnlyWhenVisible: Bool
+    ) {
+        switch suitability {
+        case .suitable:
+            return
+        case .emptyClipboard:
+            showNonDisruptiveNotice(
+                PanelStatusNotice(message: "Clipboard is empty — nothing to paste", style: .info),
+                on: controller,
+                onlyWhenVisible: announceOnlyWhenVisible,
+                autoDismissAfter: .seconds(3)
+            )
+            postAccessibilityNotification("Clipboard is empty")
+        case .unsupportedContentForPlainTextInput:
+            showNonDisruptiveNotice(
+                PanelStatusNotice(message: "Clipboard does not contain plain text for this input", style: .warning),
+                on: controller,
+                onlyWhenVisible: announceOnlyWhenVisible
+            )
+            postAccessibilityNotification("Clipboard content not suitable for plain text input")
+        case .noEditableInput:
+            showNonDisruptiveNotice(
+                PanelStatusNotice(message: "No editable input is focused for paste", style: .info),
+                on: controller,
+                onlyWhenVisible: announceOnlyWhenVisible
+            )
+            postAccessibilityNotification("No editable input focused")
+        case .blockedOrRejected(let reason):
+            showNonDisruptiveNotice(
+                PanelStatusNotice(message: reason, style: .warning),
+                on: controller,
+                onlyWhenVisible: announceOnlyWhenVisible
+            )
+            postAccessibilityNotification(reason)
+        }
+    }
+
+    private func handleCommandPasteShortcut(isOwnApplication: Bool) {
+        if isOwnApplication {
+            let expectation = panelController.currentPasteExpectation
+            let directive = clipboardOperationsCoordinator.prepareLocalSmartPaste(
+                for: expectation,
+                mode: preferences.smartPasteMode
+            )
+            if directive.isPermitted {
+                postAccessibilityNotification("Pasted from clipboard")
+            }
+            return
+        }
+
+        Task { @MainActor in
+            let outcome = await self.clipboardOperationsCoordinator.handlePasteShortcut(
+                isLocalOwnApp: false,
+                targetExpectation: .externalFocusedElement
+            )
+
+            switch outcome {
+            case .completed:
+                self.postAccessibilityNotification("Pasted from clipboard")
+            case .emptyClipboard:
+                self.presentPasteSuitabilityFailureIfNeeded(
+                    .emptyClipboard,
+                    controller: self.panelController,
+                    announceOnlyWhenVisible: true
+                )
+            case .unsuitableContent:
+                self.presentPasteSuitabilityFailureIfNeeded(
+                    .unsupportedContentForPlainTextInput,
+                    controller: self.panelController,
+                    announceOnlyWhenVisible: true
+                )
+            case .blockedOrReadOnly(let reason):
+                self.presentPasteSuitabilityFailureIfNeeded(
+                    .blockedOrRejected(reason: reason),
+                    controller: self.panelController,
+                    announceOnlyWhenVisible: true
+                )
+            }
         }
     }
 
@@ -889,14 +1138,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if autoModeActivityAssertion == nil {
                 autoModeActivityAssertion = ProcessInfo.processInfo.beginActivity(
                     options: [.userInitiated, .latencyCritical],
-                    reason: "DOOM AUTO active keyboard replacement"
+                    reason: "\(BrandIdentity.appName) AUTO active keyboard replacement"
                 )
-                lifecycleLogger.notice("Acquired DOOM AUTO process activity assertion")
+                lifecycleLogger.notice("Acquired AUTO process activity assertion")
             }
         } else if let token = autoModeActivityAssertion {
             ProcessInfo.processInfo.endActivity(token)
             autoModeActivityAssertion = nil
-            lifecycleLogger.notice("Released DOOM AUTO process activity assertion")
+            lifecycleLogger.notice("Released AUTO process activity assertion")
         }
     }
 
@@ -905,7 +1154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor [weak self] in
             await self?.mainWindowModel.refresh()
         }
-        if let window = NSApp.windows.first(where: { ($0.title == "DOOM" || $0.identifier?.rawValue == "main") && !($0 is DoomPanel) }) {
+        if let window = NSApp.windows.first(where: { ($0.title == BrandIdentity.appName || $0.identifier?.rawValue == "main") && !($0 is DoomPanel) }) {
             window.makeKeyAndOrderFront(nil)
             return
         }
@@ -921,7 +1170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "DOOM — AI Control Center"
+        window.title = "\(BrandIdentity.appName) — AI Control Center"
         window.identifier = NSUserInterfaceItemIdentifier("main")
         window.minSize = NSSize(width: 640, height: 560)
         window.maxSize = NSSize(width: 1000, height: CGFloat.greatestFiniteMagnitude)

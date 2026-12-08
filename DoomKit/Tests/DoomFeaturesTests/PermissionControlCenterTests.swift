@@ -241,7 +241,7 @@ struct PermissionControlCenterTests {
         #expect(resetter.resetAllCalledCount == 1)
         #expect(model.lastPermissionResetResult?.isSuccess == true)
         #expect(model.permissionResetFeedbackMessage?.contains("PERMISSIONS RESET INITIATED") == true)
-        #expect(model.permissionResetFeedbackMessage?.contains("All DOOM permissions reset") == true)
+        #expect(model.permissionResetFeedbackMessage?.contains("All \(BrandIdentity.appName) permissions reset") == true)
     }
 
     @Test("Reset all permissions failure shows failure message")

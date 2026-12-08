@@ -27,6 +27,7 @@ final class FakePreferences: PreferencesStoring, @unchecked Sendable {
     var privacyNoticeAcknowledgedVersion: Int = 0
     var copyFallbackEnabled: Bool = false
     var modelIDOverride: String? = nil
+    var smartPasteMode: SmartPasteMode = .automatic
 }
 
 actor FakeKeyStore {
@@ -87,7 +88,8 @@ struct MainWindowModelTests {
 
         let model = MainWindowModel(context: context, dependencies: dependencies)
         #expect(model.title == "DOOM")
-        #expect(model.versionText == "Version 0.1.0 (Build 1, commit f8ec5da)")
+        #expect(model.versionText == "Version 0.1.0 (Build 1)")
+        #expect(model.bundleIdentifierText == "com.tace.doom")
         #expect(model.status == .setupNeeded)
         #expect(model.statusText == "Setup needed")
         #expect(!model.isSetupComplete)
@@ -398,6 +400,35 @@ struct MainWindowModelTests {
         controller.setPrivacyMode(false)
         #expect(!controller.isPrivacyModeEnabled)
         #expect(!model.isPrivacyModeEnabled)
+    }
+
+    @Test("Smart Paste mode switches across all options and persists without modifying shortcut status")
+    func smartPasteModeSwitchesCleanly() {
+        let perms = FakePermissionChecker()
+        perms.state = .granted
+        let prefs = FakePreferences()
+        prefs.smartPasteMode = .cleanText
+        let keyStore = FakeKeyStore()
+        let dependencies = MainWindowModel.Dependencies(
+            permissions: perms,
+            preferences: prefs,
+            hasAPIKeyProvider: { await keyStore.hasKey() },
+            saveAPIKeyAction: { await keyStore.saveKey($0) },
+            deleteAPIKeyAction: { await keyStore.deleteKey() }
+        )
+        let model = MainWindowModel(
+            context: makeContext(),
+            dependencies: dependencies
+        )
+        #expect(model.smartPasteMode == .cleanText)
+        let initialShortcutStatus = model.shortcutStatus
+
+        for mode in SmartPasteMode.allCases {
+            model.setSmartPasteMode(mode)
+            #expect(model.smartPasteMode == mode)
+            #expect(prefs.smartPasteMode == mode)
+            #expect(model.shortcutStatus == initialShortcutStatus)
+        }
     }
 }
 

@@ -33,6 +33,7 @@ struct KeyCodeResolverTests {
     }
 
     #if canImport(Carbon)
+    @MainActor
     @Test("Current ASCII layout keycode resolution returns valid keycode")
     func testCurrentLayoutResolution() {
         let (keyCode, _) = KeyCodeResolver.currentKeyCodeForH()

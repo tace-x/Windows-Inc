@@ -120,7 +120,7 @@ public struct MainWindowView: View {
             diagnosticsExportSheet
         }
         .confirmationDialog(
-            "Reset all DOOM macOS permissions?",
+            "Reset all \(BrandIdentity.appName) macOS permissions?",
             isPresented: $isResetAllConfirmationPresented,
             titleVisibility: .visible
         ) {
@@ -131,10 +131,10 @@ public struct MainWindowView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will invoke macOS tccutil to reset Accessibility, Screen Recording, Input Monitoring, and Automation permissions for DOOM. You will need to re-grant permissions when requested by macOS. Application data, API keys, and preferences will NOT be deleted.")
+            Text("This will invoke macOS tccutil to reset Accessibility, Screen Recording, Input Monitoring, and Automation permissions for \(BrandIdentity.appName). You will need to re-grant permissions when requested by macOS. Application data, API keys, and preferences will NOT be deleted.")
         }
         .confirmationDialog(
-            "Reset \(serviceToReset?.displayName ?? "Permission") for DOOM?",
+            "Reset \(serviceToReset?.displayName ?? "Permission") for \(BrandIdentity.appName)?",
             isPresented: Binding(
                 get: { serviceToReset != nil },
                 set: { if !$0 { serviceToReset = nil } }
@@ -153,7 +153,7 @@ public struct MainWindowView: View {
                 serviceToReset = nil
             }
         } message: {
-            Text("This will invoke macOS tccutil to reset \(serviceToReset?.displayName ?? "this service") for DOOM. You will need to re-grant permission when requested by macOS. Application data will NOT be deleted.")
+            Text("This will invoke macOS tccutil to reset \(serviceToReset?.displayName ?? "this service") for \(BrandIdentity.appName). You will need to re-grant permission when requested by macOS. Application data will NOT be deleted.")
         }
         .confirmationDialog(
             "Remove the API key from this Mac?",
@@ -223,39 +223,20 @@ public struct MainWindowView: View {
 
     private var cyberSidebar: some View {
         VStack(spacing: 0) {
-            // DOOM Brand Header matching reference image:
-            // Emerald rounded box with 3D cube + "DOOM" + "CYBER OPERATING SYSTEM"
+            // Brand Header matching centralized red Window Inc logo + title
             HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    DoomCarbonEmeraldTheme.brightEmerald,
-                                    DoomCarbonEmeraldTheme.primaryEmerald
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 36, height: 36)
-                        .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.45), radius: 6)
-
-                    Image(systemName: "cube.fill")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Color.black.opacity(0.85))
-                }
+                DoomLogoView(size: 36, showGlow: false, cornerRadius: 8)
 
                 if model.isSidebarExpanded {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(DoomBrand.name)
                             .font(.system(size: 16, weight: .heavy))
-                            .tracking(2.0)
+                            .tracking(1.2)
                             .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-                        Text("CYBER OPERATING SYSTEM")
+                        Text(DoomBrand.subtitle)
                             .font(.system(size: 7.5, weight: .bold))
-                            .tracking(0.8)
+                            .tracking(0.6)
                             .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     }
                     .transition(.opacity.combined(with: .move(edge: .leading)))
@@ -297,10 +278,10 @@ public struct MainWindowView: View {
                         .shadow(color: DoomCarbonEmeraldTheme.primaryEmerald.opacity(0.6), radius: 3)
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("DOOM v1.0")
+                        Text(DoomBrand.systemVersion)
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
-                        Text("CYBER OS")
+                        Text(BrandIdentity.developerName)
                             .font(.system(size: 8, weight: .medium))
                             .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
                     }
@@ -328,7 +309,7 @@ public struct MainWindowView: View {
         HStack(spacing: DoomTheme.Spacing.m) {
             // Breadcrumbs: // DOOM / OVERVIEW
             HStack(spacing: 6) {
-                Text("// DOOM /")
+                Text("// \(DoomBrand.name.uppercased()) /")
                     .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
@@ -1491,7 +1472,7 @@ public struct MainWindowView: View {
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-                    Text("DOOM records strictly operational timestamps, provider IDs, latencies, and token counts. User query text, generated answers, conversation context, window metadata, and API keys are NEVER logged or saved.")
+                    Text("\(BrandIdentity.appName) records strictly operational timestamps, provider IDs, latencies, and token counts. User query text, generated answers, conversation context, window metadata, and API keys are NEVER logged or saved.")
                         .font(.system(size: 11))
                         .foregroundStyle(DoomCarbonEmeraldTheme.secondaryText)
                 }
@@ -1564,7 +1545,7 @@ public struct MainWindowView: View {
                         .foregroundStyle(DoomCarbonEmeraldTheme.primaryEmerald)
 
                     HStack(spacing: DoomTheme.Spacing.l) {
-                        diagnosticsLine(label: "DOOM Version", value: "\(report.appVersion) (Build \(report.appBuild))")
+                        diagnosticsLine(label: "\(BrandIdentity.appName) Version", value: "\(report.appVersion) (Build \(report.appBuild))")
                         diagnosticsLine(label: "macOS", value: report.operatingSystemVersion)
                         diagnosticsLine(label: "Bundle ID", value: report.bundleIdentifier)
                     }
@@ -1876,12 +1857,12 @@ public struct MainWindowView: View {
                 .font(.subheadline.bold())
                 .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-            Toggle("Privacy Mode (Exclude DOOM from screen recordings)", isOn: $model.isPrivacyModeEnabled)
+            Toggle("Privacy Mode (Exclude \(BrandIdentity.appName) from screen recordings)", isOn: $model.isPrivacyModeEnabled)
                 .toggleStyle(.switch)
                 .tint(DoomCarbonEmeraldTheme.primaryEmerald)
                 .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-            Text("Prevents DOOM overlays from appearing in screen shares, QuickTime recordings, and captured windows.")
+            Text("Prevents \(BrandIdentity.appName) overlays from appearing in screen shares, QuickTime recordings, and captured windows.")
                 .font(.caption)
                 .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
         }
@@ -1889,11 +1870,11 @@ public struct MainWindowView: View {
 
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: DoomTheme.Spacing.xs) {
-            Text("About DOOM")
+            Text("About \(BrandIdentity.appName)")
                 .font(.subheadline.bold())
                 .foregroundStyle(DoomCarbonEmeraldTheme.primaryText)
 
-            Text("DOOM is a high-performance native macOS AI assistant built with Swift, SwiftUI, and AppKit. Designed for instant text processing with intelligent multi-provider failover and privacy-first architecture.")
+            Text("\(BrandIdentity.appName) is a high-performance native macOS AI assistant built with Swift, SwiftUI, and AppKit by \(BrandIdentity.developerName). Designed for instant text processing with intelligent multi-provider failover and privacy-first architecture.")
                 .font(.caption)
                 .foregroundStyle(DoomCarbonEmeraldTheme.mutedText)
 
@@ -2404,9 +2385,14 @@ public struct MainWindowView: View {
                         description: "Acquires selected text in any app and queries the active AI provider in DOOM mode."
                     )
                     shortcutReferenceRow(
-                        title: "Shortcut B: Master Copy",
-                        keys: "⌃ + ⇧ + Space",
-                        description: "Acquires selected text in any app, validates, and copies it directly to your system clipboard."
+                        title: "Shortcut B: Smart Copy",
+                        keys: "⌘ C",
+                        description: "Acquires accessible selected text (multiline, Unicode & formatting when supported) to the system clipboard."
+                    )
+                    shortcutReferenceRow(
+                        title: "Shortcut C: Smart Paste",
+                        keys: "⌘ V",
+                        description: "Pastes using your active Smart Paste mode cleanly without changing focus or disrupting other apps."
                     )
                     shortcutReferenceRow(
                         title: "Toggle Floating Panel",

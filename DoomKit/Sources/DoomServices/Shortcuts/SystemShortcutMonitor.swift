@@ -48,6 +48,8 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     public private(set) var status: ShortcutStatus
 
     private let permissions: any PermissionChecking
+    private let pasteboardChangeCountProvider: @MainActor () -> Int
+    public var isFloatingPanelKeyProvider: @MainActor () -> Bool
     private var recognizer = ChordRecognizer()
 
     #if canImport(AppKit)
@@ -58,16 +60,27 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     #if canImport(Carbon)
     private var carbonHandlerRef: EventHandlerRef?
     private var hotKeyRef: EventHotKeyRef?
-    private var handoffHotKeyRef: EventHotKeyRef?
     private var isDistributedObserverInstalled: Bool = false
     #endif
 
-    private var isStarted: Bool = false
-    private let logger = Logger(subsystem: "doom", category: "shortcuts")
+    private var cachedKeyCodeForC: UInt32 = KeyCodeResolver.fallbackKeyCodeC
+    private var cachedKeyCodeForV: UInt32 = KeyCodeResolver.fallbackKeyCodeV
+    private var lastCopyShortcutInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private var lastPasteShortcutInstant: ContinuousClock.Instant = .now - .seconds(10)
+    private let commandShortcutDebounceDuration: Duration = .milliseconds(150)
 
-    public init(permissions: any PermissionChecking) {
+    private var isStarted: Bool = false
+    private let logger = Logger(subsystem: BrandIdentity.logSubsystem, category: "shortcuts")
+
+    public init(
+        permissions: any PermissionChecking,
+        pasteboardChangeCountProvider: @escaping @MainActor () -> Int = { 0 },
+        isFloatingPanelKeyProvider: @escaping @MainActor () -> Bool = { true }
+    ) {
         self.permissions = permissions
-        let (stream, cont) = AsyncStream<ShortcutEvent>.makeStream(bufferingPolicy: .bufferingNewest(8))
+        self.pasteboardChangeCountProvider = pasteboardChangeCountProvider
+        self.isFloatingPanelKeyProvider = isFloatingPanelKeyProvider
+        let (stream, cont) = AsyncStream<ShortcutEvent>.makeStream(bufferingPolicy: .bufferingNewest(16))
         self.events = stream
         self.continuation = cont
 
@@ -82,6 +95,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         guard !isStarted else { return }
         isStarted = true
 
+        refreshCommandKeyCodes()
         installMonitors()
         registerCarbonHotKey()
         installLayoutChangeObserver()
@@ -128,7 +142,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         // Local monitor (events directed to DOOM itself)
         if localMonitor == nil {
             localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-                self?.handleEvent(event)
+                self?.handleEvent(event, isLocal: true)
                 return event
             }
         }
@@ -136,7 +150,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
         // Global monitor (events directed to other applications)
         if globalMonitor == nil {
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-                self?.handleEvent(event)
+                self?.handleEvent(event, isLocal: false)
             }
         }
         #endif
@@ -157,9 +171,9 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     }
 
     #if canImport(AppKit)
-    private func handleEvent(_ event: NSEvent) {
-        // Privacy rule §3.5: Read ONLY event.type, modifierFlags, and timestamp.
-        // Never read characters or key code of keyDown events.
+    private func handleEvent(_ event: NSEvent, isLocal: Bool) {
+        // Privacy rule §3.5: Read ONLY event.type, modifierFlags, timestamp, and Command+C/V keyCode matching.
+        // Never read characters or record arbitrary typing.
         switch event.type {
         case .flagsChanged:
             let snapshot = ModifierSnapshot(flags: event.modifierFlags)
@@ -171,11 +185,60 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
             if recognizer.handle(event: .keyDown, timestamp: event.timestamp) {
                 continuation.yield(.activate(origin: .chord))
             }
+
+            let sourceTag = event.cgEvent?.getIntegerValueField(.eventSourceUserData) ?? 0
+            let relevantFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            handleCommandShortcutKeyDown(
+                keyCode: UInt32(event.keyCode),
+                isExactCommandOnly: relevantFlags == .command,
+                isRepeat: event.isARepeat,
+                eventSourceTag: sourceTag,
+                isLocal: isLocal
+            )
         default:
             break
         }
     }
     #endif
+
+    func handleCommandShortcutKeyDown(
+        keyCode: UInt32,
+        isExactCommandOnly: Bool,
+        isRepeat: Bool,
+        eventSourceTag: Int64 = 0,
+        isLocal: Bool = false
+    ) {
+        guard isExactCommandOnly, !isRepeat else { return }
+        guard eventSourceTag != ClipboardFallbackHandler.syntheticCopyEventTag else { return }
+        // Avoid treating DOOM's Main Window standard Edit copy/paste (e.g. API key field) as floating panel operations.
+        if isLocal && !isFloatingPanelKeyProvider() {
+            return
+        }
+
+        let now = ContinuousClock.now
+        if keyCode == cachedKeyCodeForC {
+            guard now - lastCopyShortcutInstant >= commandShortcutDebounceDuration else { return }
+            lastCopyShortcutInstant = now
+            let changeCountSnapshot = pasteboardChangeCountProvider()
+            logger.notice("Command+C observed (local=\(isLocal, privacy: .public))")
+            continuation.yield(.copyShortcut(initialChangeCount: changeCountSnapshot, isOwnApplication: isLocal))
+        } else if keyCode == cachedKeyCodeForV {
+            guard now - lastPasteShortcutInstant >= commandShortcutDebounceDuration else { return }
+            lastPasteShortcutInstant = now
+            logger.notice("Command+V observed (local=\(isLocal, privacy: .public))")
+            continuation.yield(.pasteShortcut(isOwnApplication: isLocal))
+        }
+    }
+
+    private func refreshCommandKeyCodes() {
+        #if canImport(Carbon)
+        cachedKeyCodeForC = KeyCodeResolver.currentKeyCodeForC().keyCode
+        cachedKeyCodeForV = KeyCodeResolver.currentKeyCodeForV().keyCode
+        #else
+        cachedKeyCodeForC = KeyCodeResolver.fallbackKeyCodeC
+        cachedKeyCodeForV = KeyCodeResolver.fallbackKeyCodeV
+        #endif
+    }
 
     // MARK: - Carbon HotKey (Control + Shift + H)
 
@@ -215,7 +278,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
         unregisterOnlyHotKey()
 
-        // 1. Panel Toggle (Control + Shift + H)
+        // Panel Toggle (Control + Shift + H)
         let (keyCode, didFallback) = KeyCodeResolver.currentKeyCodeForH()
         if didFallback {
             logger.info("Using layout fallback keycode for 'H'")
@@ -231,24 +294,7 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
             &hotKeyRef
         )
 
-        // 2. Gemini Handoff (Control + Shift + Space)
-        let spaceKeyCode: UInt32 = 0x31 // Standard Mac Spacebar keycode (kVK_Space)
-        let handoffHotKeyID = EventHotKeyID(signature: OSType(0x444F4F4D), id: 2)
-        let handoffRegStatus = RegisterEventHotKey(
-            spaceKeyCode,
-            UInt32(controlKey | shiftKey),
-            handoffHotKeyID,
-            GetEventDispatcherTarget(),
-            0,
-            &handoffHotKeyRef
-        )
-
-        if regStatus == noErr && handoffRegStatus == noErr {
-            self.status = ShortcutStatus(
-                activation: self.status.activation,
-                panelToggle: .available
-            )
-        } else if regStatus == noErr {
+        if regStatus == noErr {
             self.status = ShortcutStatus(
                 activation: self.status.activation,
                 panelToggle: .available
@@ -269,10 +315,6 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
             UnregisterEventHotKey(ref)
             hotKeyRef = nil
         }
-        if let handoffRef = handoffHotKeyRef {
-            UnregisterEventHotKey(handoffRef)
-            handoffHotKeyRef = nil
-        }
         #endif
     }
 
@@ -288,20 +330,14 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
     private var isHotKeyHeld: Bool = false
     private var lastHotKeyInstant: ContinuousClock.Instant = .now - .seconds(10)
-    private var isHandoffHotKeyHeld: Bool = false
     private var lastHandoffInstant: ContinuousClock.Instant = .now - .seconds(10)
     private let hotKeyDebounceDuration: Duration = .milliseconds(300)
 
     func handleCarbonHotKeyEvent(kind: UInt32, hotKeyID: UInt32 = 1) {
         #if canImport(Carbon)
         if kind == UInt32(kEventHotKeyReleased) {
-            if hotKeyID == 2 {
-                isHandoffHotKeyHeld = false
-                logger.debug("Control+Shift+Space handoff hotkey released.")
-            } else {
-                isHotKeyHeld = false
-                logger.debug("Control+Shift+H hotkey released.")
-            }
+            isHotKeyHeld = false
+            logger.debug("Control+Shift+H hotkey released.")
             return
         }
         guard kind == UInt32(kEventHotKeyPressed) else { return }
@@ -309,35 +345,19 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
 
         let now = ContinuousClock.now
 
-        if hotKeyID == 2 {
-            if isHandoffHotKeyHeld {
-                logger.notice("Ignoring repeat master copy hotkey press while key is held down")
-                return
-            }
-            isHandoffHotKeyHeld = true
-
-            guard now - lastHandoffInstant >= hotKeyDebounceDuration else {
-                logger.notice("Ignoring duplicate/rapid master copy hotkey press within debounce window")
-                return
-            }
-            lastHandoffInstant = now
-            logger.notice("Control+Shift+Space hotkey pressed. Triggering Master Copy.")
-            continuation.yield(.masterCopy)
-        } else {
-            if isHotKeyHeld {
-                logger.notice("Ignoring repeat hotkey press while key is held down")
-                return
-            }
-            isHotKeyHeld = true
-
-            guard now - lastHotKeyInstant >= hotKeyDebounceDuration else {
-                logger.notice("Ignoring duplicate/rapid hotkey press within debounce window")
-                return
-            }
-            lastHotKeyInstant = now
-            logger.notice("Control+Shift+H hotkey pressed. Toggling panel.")
-            continuation.yield(.togglePanel)
+        if isHotKeyHeld {
+            logger.notice("Ignoring repeat hotkey press while key is held down")
+            return
         }
+        isHotKeyHeld = true
+
+        guard now - lastHotKeyInstant >= hotKeyDebounceDuration else {
+            logger.notice("Ignoring duplicate/rapid hotkey press within debounce window")
+            return
+        }
+        lastHotKeyInstant = now
+        logger.notice("Control+Shift+H hotkey pressed. Toggling panel.")
+        continuation.yield(.togglePanel)
     }
 
     public func handleMasterCopyShortcut() {
@@ -402,7 +422,8 @@ public final class SystemShortcutMonitor: ShortcutMonitoring {
     }
 
     private func handleLayoutChanged() {
-        logger.info("Keyboard input source changed. Re-registering Control+Shift+H hotkey.")
+        logger.info("Keyboard input source changed. Re-resolving shortcut key codes and hotkeys.")
+        refreshCommandKeyCodes()
         registerCarbonHotKey()
     }
 }
